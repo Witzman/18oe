@@ -566,7 +566,8 @@ module Oe
     # no undo here (#34, #137: confirmation step instead), so the prompt says
     # what holds instead.
     DOUBLE_HEAD_NOTE = "Combining is final for this operating round and cannot be undone: the combined train " \
-                       "may only run an Orient Express route, and its trains do not run on their own this round."
+                       "may only run an Orient Express route, and its trains do not run on their own this round. " \
+                       "The game does not check beforehand that such a route exists."
 
     # Per offered combination: the trains (ids and names), the train they make
     # (cities+towns summed, as the engine names it) and a label.

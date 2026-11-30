@@ -76,35 +76,25 @@ RSpec.describe Oe::LegalActions, "double_head_trains (#136)" do
       train!("3")
     end
 
-    it "offers each distinct combination that can make an Orient Express run (RB 12.1)" do
+    it "offers each distinct combination of the non-permanent trains (RB 12.1)" do
       route_round!
       expect(game.round.active_step.actions(major)).to include("double_head_trains")
       expect(combos).to contain_exactly(["2+2", "2+2"], ["2+2", "3"], ["2+2", "2+2", "3"])
     end
 
-    it "offers no combination too short for the Orient Express route" do
-      route_round!
-      allow_any_instance_of(described_class::OrientExpressReach).to receive(:fewest_cities).and_return(5)
-      expect(combos).to contain_exactly(["2+2", "3"], ["2+2", "2+2", "3"])
-    end
-
-    it "offers nothing when no Orient Express route is found" do
+    # #630: the search for a route of the combined train took minutes on a late map; no search is run for the offer.
+    it "builds the offer without a path search, also when no Orient Express route exists" do
       allow(game).to receive(:orient_express_destination_hexes).and_return([game.hex_by_id("AA82")])
       allow(game).to receive(:orient_express_reachable?).and_return(true)
       route_round!
-      expect(game.round.active_step.actions(major)).to include("double_head_trains")
-      legal = described_class.new(game)
-      expect(combos(legal.call)).to eq([])
-      expect(legal.unsupported).to eq([])
+      expect_any_instance_of(Engine::AutoRouter).not_to receive(:path)
+
+      offered = described_class.new(game).send(:generate_double_head_trains, nil, major)
+
+      expect(offered.size).to eq(3)
     end
 
-    it "measures the cities of the shortest Orient Express route" do
-      route_round!
-      reach = described_class::OrientExpressReach.new(game, major)
-      expect(reach.fewest_cities(game.double_head_candidates(major))).to eq(3)
-    end
-
-    it "leaves the game untouched while searching" do
+    it "leaves the game untouched" do
       route_round!
       trains = game.trains.size
       depot = game.depot.trains.size
@@ -150,7 +140,7 @@ RSpec.describe Oe::LegalActions, "double_head_trains (#136)" do
       entry = prompt[:double_head].find { |c| c[:train] == "4+4" }
       expect(entry[:trains].size).to eq(2)
       expect(entry[:label]).to eq("Combine 2+2 and 2+2 into a 4+4 train for the Orient Express")
-      expect(prompt[:double_head_note]).to include("cannot be undone")
+      expect(prompt[:double_head_note]).to include("cannot be undone", "does not check")
     end
 
     it "is not chosen by the bot, which still runs its trains singly (bots on the full rules: v0.3)" do

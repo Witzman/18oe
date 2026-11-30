@@ -137,8 +137,8 @@ describe 'G18OE Orient Express (§12)' do
       route = sea_route('M28', 'AA82')
 
       expect(route.chains.map { |chain| chain[:crossing].nil? }).to eq([false])
-      # Patch 0012 (OrientExpressDuty): a sea-only route is no Orient Express run (orient_express_run? is false, so no
-      # bonus and no duty), but an ordinary route when the train is not combined; the combined-train rule below rejects it.
+      # Patch 0012: a sea-only route is no Orient Express run (orient_express_run? is false, so no
+      # bonus), but an ordinary route when the train is not combined; the combined-train rule below rejects it.
       expect(game.orient_express_run?(route)).to be(false)
       expect { game.check_other(route) }.not_to raise_error
     end
