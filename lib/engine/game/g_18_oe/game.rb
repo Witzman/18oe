@@ -2014,19 +2014,7 @@ module Engine
           return false unless route.corporation&.type == :major
 
           visited = route.visited_stops.map(&:hex)
-          visited.intersect?(orient_express_destination_hexes) && visited.intersect?(orient_express_origin_hexes) &&
-            !sea_only_run?(route)
-        end
-
-        # RB 12: "An Orient Express run may not consist entirely of sea crossings. Some land based track in addition to the
-        # start and end cities must be utilized on the route." True for a route with a sea crossing whose track lies only
-        # in the hexes of its first and last stop or on ferries and port stubs in sea hexes. Asked from the connection
-        # data alone (Route#shared_cache is the auto-router's, not every caller's).
-        def sea_only_run?(route)
-          return false if connection_sea_legs(route.connection_data).empty?
-
-          ends = [route.connection_data.first[:left].hex, route.connection_data.last[:right].hex]
-          route.paths.none? { |path| path.hex.tile.color != :blue && !ends.include?(path.hex) }
+          visited.intersect?(orient_express_destination_hexes) && visited.intersect?(orient_express_origin_hexes)
         end
 
         def orient_express_route(routes)
