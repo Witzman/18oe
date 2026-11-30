@@ -132,5 +132,14 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton: Re-Par (§14.4 (1))' do
 
       expect(offered).to be_empty
     end
+
+    it 'offers nothing in the abbreviated final operating round (§13)' do
+      give_company!(owner, bbbt)
+      operating_regional!(game, 'LNWR', owner)
+      round
+      allow(game).to receive(:abbreviated_operating_round?).and_return(true)
+
+      expect(offered).to be_empty
+    end
   end
 end

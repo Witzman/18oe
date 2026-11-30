@@ -89,6 +89,8 @@ module Oe
 
         pres = g.shares.select { |s| s.corporation == corp && s.president }
         next "#{corp.name} has #{pres.size} president certificates" unless pres.size == 1
+        # 10.5: the major takes a merged minor's charter at once, the minor closes only after its tokens
+        next if g.merged_minors.fetch(pres.first.owner, []).include?(corp)
         next unless corp.owner&.player? && pres.first.owner != corp.owner && corp.owner.percent_of(corp).zero?
 
         "#{corp.name} president #{corp.owner.name} holds none of its stock"

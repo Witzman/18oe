@@ -1256,6 +1256,7 @@ module Engine
 
         def add_minor_charter!(minor, major)
           @merged_minors[major] << minor
+          @share_pool.transfer_shares(minor.presidents_share.to_bundle, major)
           unless minor.trains.empty?
             trains = transfer(:trains, minor, major)
             @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
