@@ -769,48 +769,15 @@ module Oe
     # (G18OE::Step::Route#process_double_head_trains) builds the combined train
     # from the summed cities and towns; the train may then run only an Orient
     # Express route (G18OE::Game#check_other), and its components do not run on
-    # their own this OR. A combination cannot be taken back (no undo, #34/#137),
-    # so only combinations that can make an Orient Express run are offered:
-    # one path search with all candidates combined (the largest train: any
-    # route a smaller combination can run, it can run too) gives the fewest
-    # cities an Orient Express route needs; a combination is offered when its
-    # cities reach that. Towns never limit a combined train (its town row has
-    # 'visit' 99). Trains of the same name are interchangeable, so each
-    # multiset of names is offered once.
+    # their own this OR. A combination cannot be taken back (no undo, #34/#137).
+    # The engine offers the type only to a major whose network reaches both ends
+    # (Step::Route#combining_offered?). Whether the combined train finds such a
+    # route is not searched here (#630: that search took minutes on a late map);
+    # the prompt says so (View::DOUBLE_HEAD_NOTE). Trains of the same name are
+    # interchangeable, so each multiset of names is offered once.
     def generate_double_head_trains(_step, entity)
-      candidates = @game.double_head_candidates(entity)
-      combos = RouteSearch.new(@game).combinations(candidates)
-      return [] if combos.empty?
-
-      # RB 12.2 (#512): when the best routes need a combination, only that one is offered
-      required = @game.orient_express_required(entity, [])
-      return [A::DoubleHeadTrains.new(entity, trains: required[:combine])] if required&.dig(:combine)
-
-      need = OrientExpressReach.new(@game, entity).fewest_cities(candidates)
-      return [] unless need
-
-      fitting = combos.select { |trains| trains.sum { |t| @game.distance(t).first } >= need }
-      sample(fitting).map { |trains| A::DoubleHeadTrains.new(entity, trains: trains) }
-    end
-
-    # The fewest cities (city and offboard stops) on an Orient Express route
-    # that a train of the summed reach of `trains` finds, nil if it finds none.
-    # Read-only: the trial train is never added to the depot or the
-    # corporation. Its reach is built as the engine's step builds the combined
-    # train (G18OE::Step::Route#combined_train!, private and adding the train
-    # to the depot, hence repeated here). The search is the one run_routes uses
-    # (RoutePicker, same walk limit), so an offered combination is one the
-    # picker can route.
-    class OrientExpressReach
-      def initialize(game, entity)
-        @game = game
-        @entity = entity
-      end
-
-      def fewest_cities(trains)
-        RouteSearch.new(@game).orient_express_routes(@entity, trains)
-          .map { |route| route.visited_stops.count { |stop| !stop.town? } }.min
-      end
+      combos = RouteSearch.new(@game).combinations(@game.double_head_candidates(entity))
+      sample(combos).map { |trains| A::DoubleHeadTrains.new(entity, trains: trains) }
     end
 
     # A private's own ability choice (Chris' Step::SpecialChoose, §14.10 Swift Metropolitan Line: `preserve`):
@@ -899,15 +866,9 @@ module Oe
         @entity = entity
       end
 
-      # RB 12.2 (#512): when the routes picked leave out an Orient Express run the RR must make, the best routes found with
-      # it are offered instead (the engine rejects the others); the game reuses this search's candidates. A combination
-      # comes first (generate_double_head_trains offers it): no run before it.
       def call
         router = RouteSearch.new(@game)
-        train_routes = router.train_routes(@entity)
-        chosen = router.pick(combined_first(train_routes))
-        required = @game.orient_express_required(@entity, chosen, train_routes)
-        required ? required[:routes] : chosen
+        router.pick(combined_first(router.train_routes(@entity)))
       end
 
       private

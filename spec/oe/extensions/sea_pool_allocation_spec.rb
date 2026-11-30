@@ -4,7 +4,7 @@
 # (covered_sea_pool_revenue -> compute_stops, which tries every combination of the stops) only to choose between
 # several largest sets of trains the pool covers. A covered set inside a larger covered set never wins (a revenue is
 # never negative, and on a tie the larger set wins), so with a single largest set no revenue is asked. That is always
-# the case for one train: every route of the auto-router's path walk and the Orient Express trial train (patch 0012).
+# the case for one train: every route of the auto-router's path walk.
 # Before, a single trial train the pool could not cover ran compute_stops over all its stop combinations although the
 # answer was already fixed (#602, action 4972: one Route#revenue > 26 min). Same result.
 

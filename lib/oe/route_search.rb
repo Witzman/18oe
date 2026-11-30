@@ -2,7 +2,6 @@
 
 require 'engine'
 require 'engine/auto_router'
-require 'engine/game/g_18_oe/orient_express_duty'
 
 module Oe
   # Route candidates and a greedy combination on top of the core Engine::AutoRouter#path (its route combiner
@@ -10,7 +9,7 @@ module Oe
   class RouteSearch
     # The path walk is cut after this many callbacks, not after a number of seconds (#590): what it finds must not
     # depend on how fast the machine is. About 80 microseconds per callback, so a cut search takes about 30 s at most; the walks measured so far need up to 120_000.
-    WALK_LIMIT = Engine::Game::G18OE::OrientExpressDuty::WALK_LIMIT
+    WALK_LIMIT = 400_000
 
     def initialize(game, flash = nil)
       @game = game
@@ -36,13 +35,6 @@ module Oe
       end
       settle(chosen)
       chosen
-    end
-
-    # Oe extension (#512, §12.1): the Orient Express routes a train made by combining `trains` could run. Read-only:
-    # the trial train is never added to the depot or the corporation. The game builds the trial train and keeps the
-    # search per state (#600): the duty check asks the same question.
-    def orient_express_routes(corporation, trains)
-      @game.orient_express_trial_routes(corporation, trains)
     end
 
     # Every set of two or more of `candidates`, one per multiset of train names, smallest first.
