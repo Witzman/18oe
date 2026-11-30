@@ -662,13 +662,13 @@ index 0000000..47c13aa
 +  end
 +end
 diff --git a/lib/engine/game/g_18_oe/step/special_choose.rb b/lib/engine/game/g_18_oe/step/special_choose.rb
-index dea1886..1eafcbc 100644
+index 2ed8e63..94d6ad4 100644
 --- a/lib/engine/game/g_18_oe/step/special_choose.rb
 +++ b/lib/engine/game/g_18_oe/step/special_choose.rb
-@@ -7,7 +7,33 @@ module Engine
-     module G18OE
-       module Step
+@@ -10,7 +10,33 @@ module Engine
          class SpecialChoose < Engine::Step::SpecialChoose
+           include SkipAbbreviatedRound
+ 
 +          # RB 14.4 (1) in the OR: the choices of Barclay, Bevan, Barclay and Tritton are the other par values of the
 +          # operating RR, so the private acts only while it has some.
 +          def actions(entity)

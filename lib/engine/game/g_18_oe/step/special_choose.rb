@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/special_choose'
+require_relative 'skip_abbreviated_round'
 
 module Engine
   module Game
     module G18OE
       module Step
         class SpecialChoose < Engine::Step::SpecialChoose
+          include SkipAbbreviatedRound
+
           # RB 14.4 (1) in the OR: the choices of Barclay, Bevan, Barclay and Tritton are the other par values of the
           # operating RR, so the private acts only while it has some.
           def actions(entity)

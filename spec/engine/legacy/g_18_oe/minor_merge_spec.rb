@@ -200,7 +200,7 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
 
   # #424: the owner receives the share at once, the minor closes only after its tokens; in between the
   # minor charter must not count as well (§4.1 counts a minor charter, §10.5 exchanges it for the share).
-  # EXTENSION (#563 Task 9): red until patch 'minor charter does not count twice while a merge is pending' (#424): Step::MergeMinor sets minor.presidents_share.counts_for_limit = false.
+  # Upstream covers this since 4300d96b3 (the major takes the minor charter at the merge); until then patch 0004 did.
 
   it 'exchanges the minor charter for the share without raising the certificate count (§4.1, §10.5)' do
     major

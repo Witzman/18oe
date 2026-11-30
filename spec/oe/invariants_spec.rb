@@ -116,6 +116,29 @@ RSpec.describe Oe::Invariants do
       expect(violations(g, :president_holds_presidency).map(&:message).join).to include(corp.name)
     end
 
+    # RB 10.5 (upstream 4300d96b3): the major takes the minor charter at the merge; the minor stays open until its
+    # tokens are resolved, and meanwhile its player holds none of its stock.
+    it "president_holds_presidency: a merged minor's charter lies with the major until the minor closes" do
+      g = Object.new.extend(G18OESpecHelpers).new_game
+      helpers = Object.new.extend(G18OESpecHelpers)
+      allow(g).to receive(:major_phase?).and_return(true)
+      g.phase.next!
+      round = helpers.stock_round!(g)
+      player = round.current_entity
+      major = helpers.start_major!(g, "LNWR", player)
+      minor = helpers.start_minor!(g, "B", player, "SP")
+      g.hexes.find { |h| h.id == "Q38" }.tile.cities[0].place_token(minor, minor.next_token, free: true, check_tokenable: false)
+      helpers.act!(round, Engine::Action::Choose.new(player, choice: minor.id))
+      helpers.act!(round, Engine::Action::Merge.new(minor, corporation: major))
+      expect(minor.closed?).to be(false)
+      expect(violations(g, :president_holds_presidency)).to be_empty
+
+      other = helpers.start_major!(g, "GWR", g.players.last)
+      g.share_pool.transfer_shares(minor.presidents_share.to_bundle, other)
+      minor.owner = player
+      expect(violations(g, :president_holds_presidency).map(&:message).join).to include(minor.name)
+    end
+
     # #426: rule 3.3 lets a player be over the limit until their first opportunity in a stock round (another
     # player's purchase can hand them a presidency swap); at their turn the engine offers only the correction.
     it "certificate_limit: a player above the limit waits for their turn, then may only correct" do
