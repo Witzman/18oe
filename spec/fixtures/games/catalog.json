@@ -120,16 +120,6 @@
       }
     },
     {
-      "name": "operating-home-token",
-      "surface": "§11.2 Heimat-Token einer Regional/Minor im Betrieb",
-      "slice": "S1",
-      "game": "strategy-4p-1",
-      "first": {
-        "round": "Operating",
-        "step": "HomeToken"
-      }
-    },
-    {
       "name": "operating-token",
       "surface": "§11.2 Token setzen",
       "slice": "S1",
@@ -329,6 +319,11 @@
       "surface": "§12.1 Kombination angeboten, angenommen, Orient Express gefahren (DoubleHeadTrains, danach OrientExpressBonus)",
       "slice": "S3",
       "reason": "Kein Katalogspieler fuehrt die Kombination aus: Bots und Strategie kombinieren nie (legal_actions_double_head_spec, 'is not chosen by the bot'), und die Skript-Partie erreicht sie nicht (s1.yml fuehrt operating/OrientExpressBonus/choose unter unreachable, kein Ziel double_head_trains). Entscheid Eigentuemer 2026-11-20 (#412): kein Katalogspieler 'script', fruehestens in v0.3 neu bewertet. In der CI gedeckt durch spec/oe/legal_actions_double_head_spec.rb ('is accepted; run_routes then runs the combined train on the Orient Express and the bonus follows', Angebot ueber LegalActions, Annahme, 4+4 auf dem Orient-Express-Lauf, Schritt OrientExpressBonus mit Wahl cash/right), spec/oe/legal_actions_double_head_real_map_spec.rb (dieselbe Kette auf der echten Karte, Paris - Konstantinopel) und spec/engine/g_18_oe/pullman_combined_spec.rb (Engine: Kombination, Pullman auf dem kombinierten Zug). Eintrag, sobald eine Partie die Kombination zeigt."
+    },
+    {
+      "surface": "§11.2 Heimat-Token einer Regional/Minor im Betrieb (Schritt HomeToken in der Betriebsrunde)",
+      "slice": "S1",
+      "reason": "Seit dem Engine-Neuimport (v0.2, 18xx.games-Engine) fuehrt keine Katalogpartie den Schritt HomeToken in einer Betriebsrunde mehr aus: der Refresh-Lauf vom 2026-12-03 findet in strategy-4p-1 (5300 Aktionen) keinen Treffer fuer first {round Operating, step HomeToken}. Gedeckt durch Engine-Specs (spec/engine/upstream/lib/engine/game/g_18_oe/token_spec.rb, minor_float_spec.rb), die Aufzaehlung in spec/oe/legal_actions_spec.rb und die Katalogeintraege concession-home-token und stock-home-token. Eintrag, sobald eine Katalogpartie den Schritt in einer Betriebsrunde wieder erreicht."
     }
   ]
 }
