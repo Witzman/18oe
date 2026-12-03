@@ -44,7 +44,7 @@ RSpec.describe Oe::Playthrough, :game_flow do
   # after a multi-city tile costs nothing). Each of these games used to end in
   # a dead end in the first operating round (6 players) or the second (4p seed 8).
   {[6, 1] => "6 players (insolvent minors)", [4, 8] => "4 players, token re-placement on Wien"}.each do |(players, seed), what|
-    it "plays a strategy game to the end: #{what}" do
+    it "plays a strategy game to the end: #{what}", :full_game do
       result = described_class.run(players: players, seed: seed, max_actions: 20_000, player: :strategy)
 
       expect(result.status).to eq(:finished), "#{result.status}: #{result.detail}"

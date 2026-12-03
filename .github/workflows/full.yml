@@ -137,6 +137,8 @@ jobs:
           - { name: view_order_spec, args: "spec/oe/view_order_spec.rb" }
           - { name: bot_spec, args: "spec/oe/bot_spec.rb" }
           - { name: whole bot game, args: "spec/oe/bot_runner_spec.rb --tag full_game" }
+          - { name: whole strategy games (playthrough), args: "spec/oe/playthrough_spec.rb --tag full_game" }
+          - { name: whole games (railroad phase view), args: "spec/oe/view_railroad_phase_spec.rb --tag full_game" }
     steps:
       - uses: actions/checkout@v4
         with:
