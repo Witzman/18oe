@@ -119,7 +119,7 @@ RSpec.describe "Oe::View railroad phase (#121)", :game_flow do
     expect(view[:meta][:rr_phase]).to eq("regional_minor")
   end
 
-  it "switches phase exactly once per transition and keeps the counts in step with the engine (strategy game)" do
+  it "switches phase exactly once per transition and keeps the counts in step with the engine (strategy game)", :full_game do
     game = Engine::Game::G18OE::Game.new(%w[p0 p1 p2 p3], id: 1, seed: 1)
     rng = Random.new(1)
     seq = phase_sequence(game, rng, Oe::StrategyPlayer.new(game, rng: rng))
@@ -129,7 +129,7 @@ RSpec.describe "Oe::View railroad phase (#121)", :game_flow do
     expect(seq.count("regional_minor")).to eq(1)
   end
 
-  it "keeps the same invariants in a random game" do
+  it "keeps the same invariants in a random game", :full_game do
     game = Engine::Game::G18OE::Game.new(%w[p0 p1 p2], id: 2, seed: 5)
     seq = phase_sequence(game, Random.new(5), nil)
     expect(seq.first).to eq("auction")

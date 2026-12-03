@@ -189,6 +189,9 @@ start it for that commit: GitHub UI Actions > full > Run workflow (field `sha`),
 (in the workshop checkout). Read the result per job, not only the workflow status. Every example runs in at
 least one stage: fast = `~game_flow`, milestone = all; `view_spec`, `view_order_spec` and `bot_spec` run
 only in the `long games` jobs there (whole files, caps lifted), not additionally in the capped rspec shards;
+the whole games of `playthrough_spec` and `view_railroad_phase_spec` (two strategy games, one strategy and one random game) are tagged `:full_game` and run only in the
+`long games` jobs of the same names (`--tag full_game`), because each takes several minutes and held two rspec shards
+over the 60 minute limit (#634);
 `fixture_catalog_spec` and `invariants_spec` run only in the job `catalog live` there (whole files, `OE_CATALOG=live`:
 fresh games of the current engine instead of the stored logs). `catalog live` is the gate of the fixture catalog;
 the stored logs are replayed in no gate (#439), so a stale stored log reds neither a pull request nor `full`.
