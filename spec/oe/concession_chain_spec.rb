@@ -46,7 +46,8 @@ RSpec.describe "concession chain over the server (#289)", :game_flow do
 
     session = Oe::GameSession.load(store, id)
     game = session.game
-    expect(game.log.last(3).map(&:message)).to eq(["DSJ floats", "DSJ places a token on I50", "Witzman executes the 1st Concession"])
+    expect(game.log.last(4).map(&:message)).to eq(["DSJ floats", "DSJ pays £10 for track rights", "DSJ places a token on I50",
+                                                   "Witzman executes the 1st Concession"])
     expect(game.active_players.map(&:id)).to eq(["p0"])
     prompt = Oe::View.render(game, viewer: "p0", seq: session.seq)[:prompt]
     expect(prompt).to include(step: "Concession", viewer_to_act: true)
