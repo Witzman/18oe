@@ -292,7 +292,7 @@ RSpec.describe Oe::MapData do
       blank = data[:blank_upgrades_to]
       expect(blank).to eq(%w[7 8 9])
       own = hexes.select { |h| h[:upgrades_to] }
-      expect(own.size).to eq(272)
+      expect(own.size).to eq(273)
       expect(own.map { |h| h[:upgrades_to] }.flatten - tiles.keys).to be_empty
       bare = hexes.select { |h| h[:color] == "white" && !h[:upgrades_to] && !h[:cities] && !h[:towns] && !h[:paths] }
       expect(bare).not_to be_empty

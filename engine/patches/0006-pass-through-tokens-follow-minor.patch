@@ -1,20 +1,17 @@
 diff --git a/lib/engine/game/g_18_oe/game.rb b/lib/engine/game/g_18_oe/game.rb
-index eab22d9..0164318 100644
+index b0acca3..35c83f2 100644
 --- a/lib/engine/game/g_18_oe/game.rb
 +++ b/lib/engine/game/g_18_oe/game.rb
-@@ -705,6 +705,20 @@ module Engine
+@@ -706,6 +706,17 @@ module Engine
            clear_graph_for_entity(corporation)
          end
  
-+        # RB 14.5, 14.6: the pass-through token of a minor goes to the major it merges into (`major`); when the minor is
-+        # abandoned (also by a merge into a national) the token is removed.
-+        def transfer_pass_through_tokens!(minor, major = nil)
++        # RB 14.5, 14.6: the pass-through token of a minor goes to the major it merges into. An abandoned minor (also by a
++        # merge into a national) loses it through #remove_corporation_pass_through_tokens!.
++        def transfer_pass_through_tokens!(minor, major)
 +          @pass_through_tokens.select { |_company, token| token.corporation == minor }.each do |company, token|
 +            city = token.city
 +            token.remove!
-+            @pass_through_tokens.delete(company)
-+            next unless major
-+
 +            place_pass_through_token!(company, major, city)
 +          end
 +          clear_graph
@@ -23,19 +20,11 @@ index eab22d9..0164318 100644
          def pass_through_token_lines(corporation)
            @pass_through_tokens.filter_map do |company, token|
              next unless token.corporation == corporation
-@@ -1169,6 +1183,7 @@ module Engine
-           @log << "#{minor.name} is abandoned"
-           minor.trains.reject { |train| pullman?(train) }.each { |train| @depot.reclaim_train(train) }
-           minor.placed_tokens.each(&:remove!)
-+          transfer_pass_through_tokens!(minor)
-           return_minor_d_token!(minor)
-           minor.spend(minor.cash, @bank) if minor.cash.positive?
-           @share_pool.transfer_shares(minor.presidents_share.to_bundle, minor.ipo_owner, allow_president_change: false)
 diff --git a/lib/engine/game/g_18_oe/step/merge_minor.rb b/lib/engine/game/g_18_oe/step/merge_minor.rb
-index c03daeb..e25c829 100644
+index f32732b..362a93f 100644
 --- a/lib/engine/game/g_18_oe/step/merge_minor.rb
 +++ b/lib/engine/game/g_18_oe/step/merge_minor.rb
-@@ -103,6 +103,7 @@ module Engine
+@@ -100,6 +100,7 @@ module Engine
                @game.abandon_minor!(minor)
              else
                @game.add_minor_charter!(minor, major)

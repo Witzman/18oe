@@ -117,7 +117,7 @@ describe "G18OE metropolis home position (extension)" do
       expect(round.current_entity).to eq(lnwr)
     end
 
-    # Task 4b: the regional paid its home token at the float (Game#float_corporation, RB 3.2 step 4), so the deferred
+    # Task 4b: the regional paid at the float (upstream: track rights, its first token costs 0; RB 3.2 step 4), so the deferred
     # home token chosen after a metropolis tile costs nothing more. A treasury of 0 (#595, seed 1, 3p) left the
     # enumerator with no position and the game in a dead end.
     it 'places the deferred home token of a regional with an empty treasury at no further cost (#595)' do

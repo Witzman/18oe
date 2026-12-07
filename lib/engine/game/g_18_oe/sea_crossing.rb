@@ -32,10 +32,10 @@ module Engine
           !!@game.sea_zone(hex.id)
         end
 
-        # The sea of a pathless ferry, as FerryLeg#sea: the port authority of that sea discounts it (RB 11.3.8).
         def sea
-          zone = @hexes.filter_map { |hex| @game.sea_zone(hex.id) }.first
-          zone && @game.sea(zone)
+          return unless @kind == :ferry
+
+          @hexes.filter_map { |hex| @game.sea_zone(hex.id) }.map { |zone| @game.sea(zone) }.first
         end
 
         def channel_passage_cost

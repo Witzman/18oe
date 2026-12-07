@@ -142,9 +142,8 @@ describe 'G18OE setup' do
     expect(market_cells.select { |sp| sp.type == :convert_range }.map(&:price).sort).to eq([75, 80, 90, 100, 110, 120])
   end
 
-  # DEVIATION from upstream (owner decision 2026-11-22, engine/patches/0013): printed board grid, £30 to £550
-  it 'runs the market from £30 to £550 (§4.4)' do
-    expect(market_cells.map(&:price).minmax).to eq([30, 550])
+  it 'runs the market from £50 to £550 (§4.4)' do
+    expect(market_cells.map(&:price).minmax).to eq([50, 550])
   end
 
   it 'opens with the auction (§7)' do
@@ -177,13 +176,16 @@ describe 'G18OE setup' do
     expect(game.corporations.count { |c| c.type == :regional }).to eq(24)
   end
 
-  it 'prices each regional home token by zone, then a £20 token (Table 1, §9.2)' do
+  it 'prices track rights by zone (Table 1)' do
     costs = { 'UK' => 40, 'PHS' => 40, 'FR' => 20, 'AH' => 20, 'IT' => 10, 'SP' => 10, 'SC' => 10, 'RU' => 10 }
-    zones = Engine::Game::G18OE::Game::CORPORATIONS_TRACK_RIGHTS
 
-    game.corporations.select { |c| c.type == :regional }.each do |regional|
-      expect(regional.tokens.map(&:price)).to eq([costs[zones[regional.id]], 20])
-    end
+    expect(costs.keys.to_h { |zone| [zone, game.track_rights_cost(zone)] }).to eq(costs)
+  end
+
+  it 'gives each regional a free home token and a £20 token (§9.2)' do
+    prices = game.corporations.select { |c| c.type == :regional }.map { |regional| regional.tokens.map(&:price) }
+
+    expect(prices.uniq).to eq([[0, 20]])
   end
 
   it 'splits regionals into a 50% president share and two 25% shares (§1.3.1)' do
