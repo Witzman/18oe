@@ -17,7 +17,7 @@
 # CI measurement of #481 (rush games, seed 1, 3 to 6 players, plus seed 2 with 4): every game with 4 or more
 # players ends regularly (bank broken) in Train Phase 4, turn 12 to 14, so the Consolidation round (it follows the
 # first Level-5 train) is never played; the 3 player game reaches Phase 5 and plays it. Hence game 2 runs with
-# 3 players (`players: 3` in the slice file; full.yml runs one job per game). The targets under `combos` are reached;
+# 3 players (`players: 3` in the slice file; one job per game: game 1 in full.yml, games 2 to 4 in games.yml). The targets under `combos` are reached;
 # the ones under `unreachable` are not. Game 3 (#492) and game 4 (#224) steer one target each and are not yet measured.
 # The director steers one thing for S2: it chooses a minor of its own for a merge (ScriptGame#start_merge, the
 # choice carries the minor's id and is no target); without it stock/MergeMinor/merge was never offered.

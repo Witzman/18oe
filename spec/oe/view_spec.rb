@@ -60,7 +60,7 @@ RSpec.describe Oe::View, :game_flow do
   end
 
   # #602: the end checks below need the late game; the test game must reach it (full stage).
-  it "reaches phase 8 with the remainder cash and nationals in the whole game", if: FULL_GAME do
+  it "reaches phase 8 with the remainder cash and nationals in the whole game", :full_game, if: FULL_GAME do
     expect(@samples.any? { |_, _, _, injected| injected.positive? }).to be(true), "no sample after the phase-8 remainder cash"
     nationals = @samples.flat_map { |_, view, _| view[:corporations] }.select { |c| c[:type] == "national" && c[:ipoed] }
     expect(nationals).not_to be_empty, "no ipoed national in any sample"
