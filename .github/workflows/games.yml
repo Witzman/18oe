@@ -26,6 +26,7 @@ jobs:
         include:
           - { name: whole strategy games (playthrough), args: "spec/oe/playthrough_spec.rb --tag full_game" }
           - { name: whole games (railroad phase view), args: "spec/oe/view_railroad_phase_spec.rb --tag full_game" }
+          - { name: whole check game (view reaches phase 8), args: "spec/oe/view_spec.rb --tag full_game" }
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
@@ -43,3 +44,20 @@ jobs:
       - run: bundle exec rspec ${{ matrix.args }} --format documentation
         env:
           OE_FULL_GAME: "1"
+
+  # S2 games 2 to 4 (#642): the bots do not reach their targets (consolidation merge and convert, train discard).
+  script-game-s2:
+    name: scripted game S2 game ${{ matrix.game }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - run: bundle exec ruby -I lib bin/script_game.rb --spawn --slice s2 --game ${{ matrix.game }}
