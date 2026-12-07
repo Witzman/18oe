@@ -866,9 +866,18 @@ module Oe
         @entity = entity
       end
 
+      # One search per position (#638): the bot runner and the view ask several times for the same one, and a late
+      # search takes many seconds. Between two actions the position does not change; the memo lives on the game object,
+      # so a reloaded game starts empty.
       def call
+        key = [@game.raw_actions.size, @entity.id, @game.route_trains(@entity).map(&:id)]
+        memo = @game.instance_variable_get(:@oe_route_pick)
+        return memo.last if memo&.first == key
+
         router = RouteSearch.new(@game)
-        router.pick(combined_first(router.train_routes(@entity)))
+        routes = router.pick(combined_first(router.train_routes(@entity)))
+        @game.instance_variable_set(:@oe_route_pick, [key, routes])
+        routes
       end
 
       private
