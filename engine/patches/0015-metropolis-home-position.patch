@@ -10,15 +10,6 @@ index 18b245c..c91bfea 100644
  require_relative 'step/reserve_share'
  require_relative 'step/orient_express_bonus'
  require_relative 'step/transfer_tokens'
-@@ -96,6 +97,8 @@ module Engine
-         FIRST_ROUND_INSOLVENCY_CHOICE = 'first_round_insolvency'
-         MUST_SELL_IN_BLOCKS = false
-         HOME_TOKEN_TIMING = :float
-+        # RB 11.1.9: when a tile laid on the metropolis gives SB or MSP its home position, its own president chooses it
-+        TOKEN_PLACEMENT_ON_TILE_LAY_ENTITY = :owner
-         TILE_RESERVATION_BLOCKS_OTHERS = :always
-         REVISITABLE_NODES = %w[town double_town].freeze
-         # bank-break ends current OR; first level-8 purchase ends after one more full OR set
 @@ -948,6 +951,25 @@ module Engine
            major_phase? && @first_or_complete
          end

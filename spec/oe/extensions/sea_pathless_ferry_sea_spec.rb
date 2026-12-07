@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# engine/patches/0027 (#632): upstream 391d028d3 asks every ferry leg for its sea (SeaRoutes#assigned_sea_pool_need),
+# Upstream since pin f64cec97f (was our own engine patch, #632): upstream 391d028d3 asks every ferry leg for its sea (SeaRoutes#assigned_sea_pool_need),
 # so that a port authority can discount it. A ferry over track is a FerryLeg and has one; a pathless ferry
 # (Edinburgh-Bergen) is a SeaCrossing of kind :ferry and had none: NoMethodError as soon as the railroad holds any port
 # authority and a route (or the auto-router's walk) takes that ferry.

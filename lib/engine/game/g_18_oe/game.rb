@@ -99,9 +99,8 @@ module Engine
         FIRST_ROUND_INSOLVENCY_CHOICE = 'first_round_insolvency'
         MUST_SELL_IN_BLOCKS = false
         HOME_TOKEN_TIMING = :float
-        # RB 11.1.9: when a tile laid on the metropolis gives SB or MSP its home position, its own president chooses it
-        TOKEN_PLACEMENT_ON_TILE_LAY_ENTITY = :owner
         TILE_RESERVATION_BLOCKS_OTHERS = :always
+        TOKEN_PLACEMENT_ON_TILE_LAY_ENTITY = :owner
         REVISITABLE_NODES = %w[town double_town].freeze
         # bank-break ends current OR; first level-8 purchase ends after one more full OR set
         GAME_END_CHECK = { bank: :current_or, final_phase: :one_more_full_or_set }.freeze
@@ -428,7 +427,7 @@ module Engine
                      T45 T47 T49 T51 T53 T55 T57 T59 T61 T63 T65 T67 T69 T71 T73 T75
                      U50 U52 U54 U56 U58 U60 U62 U64 U66 U68 U70 U72 U74
                      V51 V53 V55 V57 V59 V61 V63 V65 V67 V69
-                     W54 W56 W58 W60 X55 X57 X59 X61 Y56 Y58 Y60 Y62],
+                     W54 W56 W58 W60 X55 X57 X59 X61 Y56 Y58 Y60 Y62 Y64],
           # Italy
           'IT' => %w[U38 U40 U42 U44 U46 U48 V37 V39 V41 V43 V45 V47
                      W38 W40 W42 W44 W46 W48 X43 X45 X47 X49 Y44 Y46 Y48 Y50
@@ -715,15 +714,12 @@ module Engine
           clear_graph_for_entity(corporation)
         end
 
-        # RB 14.5, 14.6: the pass-through token of a minor goes to the major it merges into (`major`); when the minor is
-        # abandoned (also by a merge into a national) the token is removed.
-        def transfer_pass_through_tokens!(minor, major = nil)
+        # RB 14.5, 14.6: the pass-through token of a minor goes to the major it merges into. An abandoned minor (also by a
+        # merge into a national) loses it through #remove_corporation_pass_through_tokens!.
+        def transfer_pass_through_tokens!(minor, major)
           @pass_through_tokens.select { |_company, token| token.corporation == minor }.each do |company, token|
             city = token.city
             token.remove!
-            @pass_through_tokens.delete(company)
-            next unless major
-
             place_pass_through_token!(company, major, city)
           end
           clear_graph
@@ -912,8 +908,8 @@ module Engine
           'Face down' if face_down_private?(company)
         end
 
-        def player_value(player)
-          super - player.companies.select { |company| face_down_private?(company) }.sum(&:value)
+        def player_companies_value(player)
+          player.companies.reject { |company| face_down_private?(company) }.sum(&:value)
         end
 
         def remove_private!(company)
@@ -1229,7 +1225,7 @@ module Engine
           @log << "#{minor.name} is abandoned"
           minor.trains.reject { |train| pullman?(train) }.each { |train| @depot.reclaim_train(train) }
           minor.placed_tokens.each(&:remove!)
-          transfer_pass_through_tokens!(minor)
+          remove_corporation_pass_through_tokens!(minor)
           return_minor_d_token!(minor)
           minor.spend(minor.cash, @bank) if minor.cash.positive?
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, minor.ipo_owner, allow_president_change: false)
@@ -1604,6 +1600,7 @@ module Engine
 
         def status_array(corporation)
           lines = []
+          lines << [track_rights_status(corporation)] if corporation.type == :regional
           lines << ["National (#{entity_track_rights_zone(corporation)})"] if national?(corporation)
           lines << ['Orient Express marker'] if orient_express_marker?(corporation)
           port_authorities(corporation).each { |sea| lines << [port_authority_name(sea)] }
@@ -1611,6 +1608,13 @@ module Engine
           insolvent_line = insolvency_status_line(corporation)
           lines << insolvent_line if insolvent_line
           lines unless lines.empty?
+        end
+
+        def track_rights_status(corporation)
+          zone = entity_track_rights_zone(corporation)
+          return "Track rights: #{zone}" if corporation.floated?
+
+          "Track rights: #{zone} (#{format_currency(track_rights_cost(zone))})"
         end
 
         def port_authority_cost
@@ -1733,7 +1737,7 @@ module Engine
           super
           return unless corporation.type == :regional
 
-          pay_home_token_cost!(corporation)
+          pay_track_rights_cost!(corporation)
         end
 
         def new_fast_start_round
@@ -1853,9 +1857,12 @@ module Engine
           highest.price, returned.price = returned.price, highest.price
         end
 
-        def pay_home_token_cost!(corporation)
-          cost = TRACK_RIGHTS_COST[CORPORATIONS_TRACK_RIGHTS[corporation.id]]
-          corporation.spend(cost, @bank) if cost&.positive?
+        def pay_track_rights_cost!(corporation)
+          cost = track_rights_cost(entity_track_rights_zone(corporation))
+          return unless cost.positive?
+
+          corporation.spend(cost, @bank)
+          @log << "#{corporation.name} pays #{format_currency(cost)} for track rights"
         end
 
         def add_new_share(share)
@@ -2039,7 +2046,7 @@ module Engine
         end
 
         def minor_d_city?(hex)
-          !hex.tile.cities.empty? && !metropolis_hex?(hex)
+          !hex.tile.cities.empty? && hex.tile.color != :red && !metropolis_hex?(hex)
         end
 
         def minor_d_token_placeable?(entity)
