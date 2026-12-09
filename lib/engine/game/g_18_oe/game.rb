@@ -26,7 +26,6 @@ require_relative 'step/merge_offer'
 require_relative 'step/merge_token'
 require_relative 'step/concession'
 require_relative 'step/choose_operating_position'
-require_relative 'step/home_position'
 require_relative 'step/reserve_share'
 require_relative 'step/protect_share'
 require_relative 'step/custody_share'
@@ -949,25 +948,6 @@ module Engine
           major_phase? && @first_or_complete
         end
 
-        # RB 11.1.9, last paragraph: "The president may not select a home token position that triggers the need to place a
-        # green tile as outlined above if a token position is available that would not do so." Would the home station in
-        # `city` leave the RR unable to connect to another stop (so the Right-of-Way green tile would apply)?
-        # The Track step is built only to ask it (no setup, the round is left untouched).
-        def right_of_way_home_position_needed?(corporation, city)
-          return false if @players.size <= 2 || @phase.tiles.include?(:green)
-
-          track = G18OE::Step::Track.new(self, @round)
-          !track.home_connectable?(corporation, track.send(:get_tile_lay, corporation), {}, city, corporation.cash)
-        end
-
-        # Positions of a metropolis the home station may take: those that do not trigger the green tile, or all of them
-        # when every one does.
-        def home_position_cities(corporation, hex)
-          open = hex.tile.cities.select { |city| city.tokenable?(corporation, free: true) }
-          fine = open.reject { |city| right_of_way_home_position_needed?(corporation, city) }
-          fine.empty? ? open : fine
-        end
-
         def operating_order
           floated_minors_and_regionals = @minor_regional_order.select { |c| c.floated? && !insolvent?(c) }
           floated_minors_and_regionals + @corporations.select { |c| %i[major national].include?(c.type) && c.floated? }.sort
@@ -1067,6 +1047,45 @@ module Engine
         def metropolis_tile?(tile)
           %w[OE4 OE5 OE6 OE7 OE8 OE12 OE13 OE14 OE15 OE16 OE17
              OE18 OE26 OE27 OE28 OE29 OE30 OE37 OE38 OE39 OE40 OE41].include?(tile.name.to_s)
+        end
+
+        def right_of_way_open?(entity, points)
+          !aggressive_game? && !phase.tiles.include?(:green) && !entity.operated? && points.positive?
+        end
+
+        # With `cash` the search also counts the terrain cost of the lays and rejects a route whose lays the RR cannot pay
+        # or that would leave it unable to buy its reserved 2+2 (RB 11.1.9 "without causing a first turn bankruptcy").
+        def home_connectable?(entity, points, laid: {}, home: entity.tokens.first&.city, cash: nil)
+          return false unless home
+
+          cheapest = {}
+          queue = home.exits.map { |exit| [home.hex, exit, 0, 0] } +
+                  affordable_money_exits(entity, affordable_yellow_lay_exits(entity, home.hex, home.tile, 0, points), 0, cash)
+          until queue.empty?
+            hex, exit, cost, money = queue.shift
+            next if cheapest[[hex.id, exit]]&.any? { |c, m| c <= cost && m <= money }
+
+            (cheapest[[hex.id, exit]] ||= []) << [cost, money]
+            land_or_ferry_neighbors(hex, exit).each do |neighbor, edge|
+              tile = laid[neighbor] || neighbor.tile
+              paths = tile.paths.select { |path| path.exits.include?(edge) }.flat_map { |path| path.junction&.paths || [path] }
+              return true if paths.any? { |path| path.nodes.any? { |node| node != home } }
+
+              lay_exits = affordable_money_exits(entity, affordable_yellow_lay_exits(entity, neighbor, tile, cost, points),
+                                                 money, cash)
+              return true if !lay_exits.empty? && !tile.city_towns.empty?
+
+              queue.concat(paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, cost, money] }, lay_exits)
+            end
+          end
+          false
+        end
+
+        def right_of_way_home_cities(corporation, cities, points, cash: nil)
+          return cities unless right_of_way_open?(corporation, points)
+
+          connecting = cities.select { |city| home_connectable?(corporation, points, home: city, cash: cash) }
+          connecting.empty? ? cities : connecting
         end
 
         def tile_point_budget(entity)
@@ -1928,7 +1947,7 @@ module Engine
             Engine::Step::Exchange,
             G18OE::Step::FormNational,
             Engine::Step::DiscardTrain,
-            G18OE::Step::Operating::HomeToken,
+            G18OE::Step::HomeToken,
             G18OE::Step::Assign,
             G18OE::Step::SpecialTrack,
             G18OE::Step::Track,
@@ -1976,9 +1995,6 @@ module Engine
           raise GameError, 'Route visits same city hex twice' if hexes.size != hexes.uniq.size
 
           check_sea_crossing_separation(route)
-          if orient_express_run?(route) && !route.chains.empty? && route.chains.all? { |chain| chain[:paths].empty? }
-            raise GameError, 'An Orient Express run may not consist entirely of sea crossings'
-          end
           return unless combined_train?(route.train)
 
           raise GameError, 'Combined trains may only run an Orient Express route' unless orient_express_run?(route)
@@ -2012,6 +2028,10 @@ module Engine
           @orient_express_destination_hexes ||= location_hexes(self.class::ORIENT_EXPRESS_DESTINATIONS)
         end
 
+        def orient_express_end_hexes
+          @orient_express_end_hexes ||= orient_express_origin_hexes + orient_express_destination_hexes
+        end
+
         def orient_express_reachable?(corporation)
           connected = graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
           connected.intersect?(orient_express_origin_hexes) && connected.intersect?(orient_express_destination_hexes)
@@ -2021,7 +2041,15 @@ module Engine
           return false unless route.corporation&.type == :major
 
           visited = route.visited_stops.map(&:hex)
-          visited.intersect?(orient_express_destination_hexes) && visited.intersect?(orient_express_origin_hexes)
+          visited.intersect?(orient_express_destination_hexes) && visited.intersect?(orient_express_origin_hexes) &&
+            orient_express_run_includes_land_track?(route)
+        end
+
+        def orient_express_run_includes_land_track?(route)
+          end_hexes = orient_express_end_hexes
+          route.chains.any? do |chain|
+            chain[:paths].any? { |path| !ferry_track?(path) && !end_hexes.include?(path.hex) }
+          end
         end
 
         def orient_express_route(routes)
@@ -2484,6 +2512,33 @@ module Engine
         end
 
         private
+
+        # The lay exits with the money of the lay added; without `cash` no money is counted.
+        def affordable_money_exits(entity, lay_exits, money, cash)
+          lay_exits.filter_map do |hex, exit, cost|
+            total = money + (cash ? hex.tile.upgrades.sum(&:cost) : 0)
+            next if cash && (total > cash || !reserved_train_covered?(entity, total))
+
+            [hex, exit, cost, total]
+          end
+        end
+
+        # Game#check_reserved_train_funds! as a question: does spending `cost` leave the reserved 2+2 payable (RB 11.6.5)?
+        def reserved_train_covered?(entity, cost)
+          return true if !cost.positive? || !reserved_train_due?(entity)
+
+          entity.cash + entity.owner.cash - cost >= reserved_train_price.to_i
+        end
+
+        def affordable_yellow_lay_exits(entity, hex, tile, cost, points)
+          return [] if tile.color != :white || !hex_within_national_region?(entity, hex)
+
+          cost += tile_point_cost(entity, old_tile: tile)
+          return [] if cost > points
+          return [] unless tiles.any? { |yellow| yellow.color == :yellow && upgrades_to?(tile, yellow) }
+
+          (0..5).map { |exit| [hex, exit, cost] }
+        end
 
         def location_hexes(names)
           self.class::LOCATION_NAMES.filter_map { |id, name| hex_by_id(id) if names.include?(name) }
