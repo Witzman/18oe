@@ -2286,9 +2286,9 @@ module Engine
         end
       end
 
-      def remove_train(train)
+      def remove_train(train, exported: false)
         return unless (owner = train.owner)
-        return @depot.remove_train(train) if train.from_depot?
+        return @depot.remove_train(train, exported: exported) if train.from_depot?
 
         owner.trains.delete(train)
         @crowded_corps = nil
