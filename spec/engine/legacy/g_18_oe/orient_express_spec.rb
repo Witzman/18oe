@@ -31,7 +31,12 @@ describe 'G18OE Orient Express (§12)' do
     allow(route).to receive(:visited_stops).and_return(stops)
     allow(route).to receive(:stops).and_return(stops)
     allow(route).to receive(:hexes).and_return(stops.map(&:hex))
+    allow(route).to receive(:chains).and_return([{ paths: [path_on('N31', game: game)] }]) # land track besides the end cities
     route
+  end
+
+  def path_on(hex_id, game: self.game)
+    double('path', hex: game.hex_by_id(hex_id), color: nil)
   end
 
   def route_set(*routes)
@@ -133,20 +138,19 @@ describe 'G18OE Orient Express (§12)' do
       game.graph.clear
     end
 
-    it 'rejects a run from London straight over the sea to Constantinople' do
+    it 'does not count a run from London straight over the sea to Constantinople as an Orient Express run' do
       route = sea_route('M28', 'AA82')
 
       expect(route.chains.map { |chain| chain[:crossing].nil? }).to eq([false])
-      expect { game.check_other(route) }
-        .to raise_error(Engine::GameError, 'An Orient Express run may not consist entirely of sea crossings')
+      expect(game.orient_express_run?(route)).to be(false)
     end
 
-    it 'rejects the same run for a combined train' do
+    it 'keeps a combined train off that run (only an Orient Express route is allowed)' do
       route = sea_route('M28', 'AA82')
       allow(game).to receive(:combined_train?).with(route.train).and_return(true)
 
       expect { game.check_other(route) }
-        .to raise_error(Engine::GameError, 'An Orient Express run may not consist entirely of sea crossings')
+        .to raise_error(Engine::GameError, 'Combined trains may only run an Orient Express route')
     end
 
     it 'is an Orient Express run once land track between Marseille and Toulon lies on the way' do

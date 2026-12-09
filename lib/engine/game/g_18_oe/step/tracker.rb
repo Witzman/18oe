@@ -61,52 +61,7 @@ module Engine
           return false unless super(entity_or_entities, hex, tile)
           return true if @game.phase.tiles.include?(tile.color)
 
-          home_connectable?(Array(entity_or_entities).first, 0, hex => tile)
-        end
-
-        # With `cash` the search also counts the terrain cost of the lays and rejects a route whose lays the RR cannot pay
-        # or that would leave it unable to buy its reserved 2+2 (RB 11.1.9 "without causing a first turn bankruptcy").
-        def home_connectable?(entity, points, laid = {}, home = nil, cash = nil)
-          home ||= entity.tokens.first&.city
-          return false unless home
-
-          cheapest = {}
-          queue = home.exits.map { |exit| [home.hex, exit, 0, 0] } +
-                  affordable_lay_ends(entity, yellow_lay_ends(entity, home.hex, home.tile, 0, points), 0, cash)
-          until queue.empty?
-            hex, exit, cost, money = queue.shift
-            next if cheapest[[hex.id, exit]]&.all? { |c, m| c <= cost && m <= money }
-
-            (cheapest[[hex.id, exit]] ||= []) << [cost, money]
-            crossings(hex, exit).each do |neighbor, edge|
-              tile = laid[neighbor] || neighbor.tile
-              paths = tile.paths.select { |path| path.exits.include?(edge) }.flat_map { |path| path.junction&.paths || [path] }
-              return true if paths.any? { |path| path.nodes.any? { |node| node != home } }
-
-              lay_ends = affordable_lay_ends(entity, yellow_lay_ends(entity, neighbor, tile, cost, points), money, cash)
-              return true if !lay_ends.empty? && !tile.city_towns.empty?
-
-              queue.concat(paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, cost, money] }, lay_ends)
-            end
-          end
-          false
-        end
-
-        # The lay ends of yellow_lay_ends with the money of the lay added; without `cash` no money is counted.
-        def affordable_lay_ends(entity, lay_ends, money, cash)
-          lay_ends.filter_map do |hex, exit, cost|
-            total = money + (cash ? hex.tile.upgrades.sum(&:cost) : 0)
-            next if cash && (total > cash || !reserved_train_covered?(entity, total))
-
-            [hex, exit, cost, total]
-          end
-        end
-
-        # Game#check_reserved_train_funds! as a question: does spending `cost` leave the reserved 2+2 payable (§11.6.5)?
-        def reserved_train_covered?(entity, cost)
-          return true if !cost.positive? || !@game.reserved_train_due?(entity)
-
-          entity.cash + entity.owner.cash - cost >= @game.reserved_train_price.to_i
+          @game.home_connectable?(Array(entity_or_entities).first, 0, laid: { hex => tile })
         end
 
         def get_tile_lay(entity)
@@ -138,31 +93,10 @@ module Engine
 
         def right_of_way?(entity, hex)
           points = remaining_tile_points(entity)
-          !@game.aggressive_game? &&
-            !@game.phase.tiles.include?(:green) &&
-            !entity.operated? &&
+          @game.right_of_way_open?(entity, points) &&
             hex.tile.color == :yellow &&
             hex.tile.cities.empty? &&
-            points.positive? &&
-            (@game.loading || !home_connectable?(entity, points))
-        end
-
-        def yellow_lay_ends(entity, hex, tile, cost, points)
-          return [] if tile.color != :white || !@game.hex_within_national_region?(entity, hex)
-
-          cost += @game.tile_point_cost(entity, old_tile: tile)
-          return [] if cost > points
-          return [] unless @game.tiles.any? { |yellow| yellow.color == :yellow && @game.upgrades_to?(tile, yellow) }
-
-          (0..5).map { |exit| [hex, exit, cost] }
-        end
-
-        def crossings(hex, exit)
-          ferries = @game.ferry_links(hex.id, exit).map { |(hex_id, edge), _distance| [@game.hex_by_id(hex_id), edge] }
-          neighbor = hex.neighbors[exit]
-          return ferries if !neighbor || @game.sea_exit?(hex.id, exit)
-
-          ferries << [neighbor, Engine::Hex.invert(exit)]
+            (@game.loading || !@game.home_connectable?(entity, points))
         end
 
         def remaining_tile_points(entity)

@@ -1,0 +1,108 @@
+--- a/lib/engine/game/g_18_oe/game.rb
++++ b/lib/engine/game/g_18_oe/game.rb
+@@ -1053,35 +1053,38 @@
+           !aggressive_game? && !phase.tiles.include?(:green) && !entity.operated? && points.positive?
+         end
+ 
+-        def home_connectable?(entity, points, laid: {}, home: entity.tokens.first&.city)
++        # With `cash` the search also counts the terrain cost of the lays and rejects a route whose lays the RR cannot pay
++        # or that would leave it unable to buy its reserved 2+2 (RB 11.1.9 "without causing a first turn bankruptcy").
++        def home_connectable?(entity, points, laid: {}, home: entity.tokens.first&.city, cash: nil)
+           return false unless home
+ 
+           cheapest = {}
+-          queue = home.exits.map { |exit| [home.hex, exit, 0] } +
+-                  affordable_yellow_lay_exits(entity, home.hex, home.tile, 0, points)
++          queue = home.exits.map { |exit| [home.hex, exit, 0, 0] } +
++                  affordable_money_exits(entity, affordable_yellow_lay_exits(entity, home.hex, home.tile, 0, points), 0, cash)
+           until queue.empty?
+-            hex, exit, cost = queue.shift
+-            next if cheapest[[hex.id, exit]] && cheapest[[hex.id, exit]] <= cost
++            hex, exit, cost, money = queue.shift
++            next if cheapest[[hex.id, exit]]&.any? { |c, m| c <= cost && m <= money }
+ 
+-            cheapest[[hex.id, exit]] = cost
++            (cheapest[[hex.id, exit]] ||= []) << [cost, money]
+             land_or_ferry_neighbors(hex, exit).each do |neighbor, edge|
+               tile = laid[neighbor] || neighbor.tile
+               paths = tile.paths.select { |path| path.exits.include?(edge) }.flat_map { |path| path.junction&.paths || [path] }
+               return true if paths.any? { |path| path.nodes.any? { |node| node != home } }
+ 
+-              lay_exits = affordable_yellow_lay_exits(entity, neighbor, tile, cost, points)
++              lay_exits = affordable_money_exits(entity, affordable_yellow_lay_exits(entity, neighbor, tile, cost, points),
++                                                 money, cash)
+               return true if !lay_exits.empty? && !tile.city_towns.empty?
+ 
+-              queue.concat(paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, cost] }, lay_exits)
++              queue.concat(paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, cost, money] }, lay_exits)
+             end
+           end
+           false
+         end
+ 
+-        def right_of_way_home_cities(corporation, cities, points)
++        def right_of_way_home_cities(corporation, cities, points, cash: nil)
+           return cities unless right_of_way_open?(corporation, points)
+ 
+-          connecting = cities.select { |city| home_connectable?(corporation, points, home: city) }
++          connecting = cities.select { |city| home_connectable?(corporation, points, home: city, cash: cash) }
+           connecting.empty? ? cities : connecting
+         end
+ 
+@@ -2510,6 +2513,23 @@
+ 
+         private
+ 
++        # The lay exits with the money of the lay added; without `cash` no money is counted.
++        def affordable_money_exits(entity, lay_exits, money, cash)
++          lay_exits.filter_map do |hex, exit, cost|
++            total = money + (cash ? hex.tile.upgrades.sum(&:cost) : 0)
++            next if cash && (total > cash || !reserved_train_covered?(entity, total))
++
++            [hex, exit, cost, total]
++          end
++        end
++
++        # Game#check_reserved_train_funds! as a question: does spending `cost` leave the reserved 2+2 payable (RB 11.6.5)?
++        def reserved_train_covered?(entity, cost)
++          return true if !cost.positive? || !reserved_train_due?(entity)
++
++          entity.cash + entity.owner.cash - cost >= reserved_train_price.to_i
++        end
++
+         def affordable_yellow_lay_exits(entity, hex, tile, cost, points)
+           return [] if tile.color != :white || !hex_within_national_region?(entity, hex)
+ 
+--- a/lib/engine/game/g_18_oe/step/home_token.rb
++++ b/lib/engine/game/g_18_oe/step/home_token.rb
+@@ -28,16 +28,24 @@
+             @game.fulfill_patronage!(action.entity, hex, lowest: true)
+           end
+ 
++          # Whether `city` may take the home station: no position of its hex connects without Right-of-Way while it does
++          # not. Asked as well by whoever lists the legal positions.
++          def pass_city_ok?(entity, city)
++            corporation = token.corporation
++            cities = city.hex.tile.cities
++            return true unless available_hex(entity, city.hex)
++            return true if token != corporation.tokens.first || cities.size < 2
++
++            @game.right_of_way_home_cities(corporation, cities, right_of_way_points(corporation), cash: corporation.cash)
++                 .include?(city)
++          end
++
+           private
+ 
+           def check_right_of_way_home!(action)
+-            corporation = token.corporation
+-            cities = action.city.hex.tile.cities
+-            return unless available_hex(action.entity, action.city.hex)
+-            return if token != corporation.tokens.first || cities.size < 2
+-            return if @game.right_of_way_home_cities(corporation, cities, right_of_way_points(corporation)).include?(action.city)
++            return if pass_city_ok?(action.entity, action.city)
+ 
+-            raise GameError, "#{corporation.name} must choose a home station that connects without Right-of-Way"
++            raise GameError, "#{token.corporation.name} must choose a home station that connects without Right-of-Way"
+           end
+ 
+           def right_of_way_points(corporation)
