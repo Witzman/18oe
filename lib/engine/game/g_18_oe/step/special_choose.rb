@@ -10,35 +10,43 @@ module Engine
         class SpecialChoose < Engine::Step::SpecialChoose
           include SkipAbbreviatedRound
 
-          # RB 14.4 (1) in the OR: the choices of Barclay, Bevan, Barclay and Tritton are the other par values of the
-          # operating RR, so the private acts only while it has some.
           def actions(entity)
-            return super unless entity == @game.bbbt_company
+            return [] if entity&.company? && entity == @game.bbbt_private && choices_ability(entity).empty?
 
-            choices_ability(entity).empty? ? [] : super
+            super
           end
 
-          def choices_ability(entity)
-            return super unless entity == @game.bbbt_company
+          def choices_ability(company)
+            return bbbt_choices if company == @game.bbbt_private
 
-            operator = @round.current_operator
-            return {} unless operator&.corporation?
-
-            @game.bbbt_repar_cells(entity, operator).to_h do |cell|
-              ["#{Bbbt::BBBT_REPAR}:#{cell.price}", "Re-Par #{operator.name}: #{@game.format_currency(cell.price)}"]
-            end
+            super
           end
 
           def process_choose_ability(action)
-            company = action.entity
-            if company == @game.bbbt_company
-              raise GameError, "Unknown choice #{action.choice}" unless choices_ability(company).key?(action.choice)
-
-              return @game.bbbt_repar_now!(company, @round.current_operator, action.choice.split(':', 2).last.to_i)
-            end
+            return start_bbbt(action) if action.entity == @game.bbbt_private
 
             @game.acquire_swift_metropolitan_train!(@round.current_operator)
             @game.remove_private!(action.entity)
+          end
+
+          private
+
+          def bbbt_choices
+            owner = @game.bbbt_owner
+            return {} unless owner
+            return {} unless @game.reparrable_corporations(owner).any?
+
+            { 'use' => 'Re-set a par value' }
+          end
+
+          def start_bbbt(action)
+            raise GameError, 'Cannot use the private' unless action.choice == 'use'
+
+            bbbt_step.start!(@game.bbbt_owner, :repar)
+          end
+
+          def bbbt_step
+            @round.steps.find { |step| step.is_a?(G18OE::Step::BBBTAbility) }
           end
         end
       end

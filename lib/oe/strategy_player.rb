@@ -43,11 +43,20 @@ module Oe
       end
     end
 
-    # A merge offer to the other presidents in an ordinary Stock Round (§10.5, #65): bots make none there
-    # (they do in the Consolidation Round, where it is how an unmergeable minor is placed, §10.6).
-    def self.merge_offer?(game, action)
-      action.is_a?(Engine::Action::Choose) && action.choice == 'offer_or_merge' &&
-        !game.round.is_a?(Engine::Round::G18OE::Consolidation)
+    # A merger with another player's Minor or RR needs that player's consent (§10.5), which the engine does not ask
+    # for: bots neither start nor complete one.
+    def self.foreign_merge?(game, action)
+      case action
+      when Engine::Action::Merge
+        action.corporation.owner != game.round.merge_target&.owner
+      when Engine::Action::Choose
+        major = !action.target && game.corporation_by_id(action.choice)
+        return false unless major && %i[major national].include?(major.type)
+
+        game.merge_minors(action.entity, major).none? { |minor| minor.owner == major.owner }
+      else
+        false
+      end
     end
 
     # The transfers between majors (§11.5, #57: place_token with a slot in Step::TransferTokens, choose in it) are not
@@ -61,7 +70,7 @@ module Oe
     def choose(actions)
       actions = actions.reject { |a| self.class.transfer_choice?(a) } if actions.any? { |a| !self.class.transfer_choice?(a) }
       actions = actions.reject { |a| self.class.trade_offer?(a) } if actions.any? { |a| !self.class.trade_offer?(a) }
-      actions = actions.reject { |a| self.class.merge_offer?(@game, a) } if actions.any? { |a| !self.class.merge_offer?(@game, a) }
+      actions = actions.reject { |a| self.class.foreign_merge?(@game, a) } if actions.any? { |a| !self.class.foreign_merge?(@game, a) }
       # Like Oe::Bot (#128): actions a private issues itself (White Cliffs Ferry's
       # place_token, entity = the company) are not played by the strategy; its
       # rules read corporation state (trains, cash) from the entity.

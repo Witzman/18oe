@@ -114,8 +114,8 @@ describe 'G18OE minor K, Vermilion Seal mail contract (§15.10)' do
       allow(game).to receive(:major_phase?).and_return(true)
       game.phase.next!
       major
-      act!(round, Engine::Action::Choose.new(round.current_entity, choice: minor.id))
-      act!(round, Engine::Action::Merge.new(minor, corporation: major))
+      act!(round, Engine::Action::Choose.new(round.current_entity, choice: major.id))
+      act!(round, Engine::Action::Merge.new(round.current_entity, corporation: minor))
     end
 
     it 'pays the major instead, and not the closed minor' do

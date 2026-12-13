@@ -167,9 +167,10 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
     it 'keeps Merge reachable over the certificate limit (§10.6)' do
       own_major!
       allow(game).to receive(:cert_limit).and_return(0)
-      expect(step.can_merge?(owner, minor)).to be(true)
-      act!(round, Engine::Action::Choose.new(owner, choice: minor.id))
-      expect(round.merge_minor).to eq(minor)
+      major = game.merge_targets(owner, minor).first
+      expect(step.can_merge?(owner, major)).to be(true)
+      act!(round, Engine::Action::Choose.new(owner, choice: major.id))
+      expect(round.merge_target).to eq(major)
     end
 
     it 'makes an owner over the certificate limit sell first when they can (§4.1)' do
@@ -180,16 +181,16 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
       expect(step.actions(owner)).not_to include('choose')
     end
 
-    it 'shows Merge and Offer when the owner can merge and a major can be asked (§10.6)' do
+    it 'shows no Offer when the owner can merge, even with a major to be asked (§10.6)' do
       own_major!
       rival_major!
-      expect(step.can_merge?(owner, minor)).to be(true)
-      expect(step.entity_choices(minor)).to eq('offer_or_merge' => 'Offer')
+      expect(game.merge_targets(owner, minor)).not_to be_empty
+      expect(step.entity_choices(minor)).to eq({})
     end
 
     it 'shows only Merge when the owner can merge and nobody is left to ask' do
       own_major!
-      expect(step.can_merge?(owner, minor)).to be(true)
+      expect(game.merge_targets(owner, minor)).not_to be_empty
       expect(step.entity_choices(minor)).to eq({})
     end
 
@@ -203,7 +204,7 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
     end
 
     it 'shows no Offer once the owner has acted' do
-      round.current_actions << Engine::Action::Choose.new(owner, choice: 'offer_or_merge', target: minor)
+      round.current_actions << Engine::Action::Choose.new(owner, choice: 'offer_or_abandon', target: minor)
       expect(step.entity_choices(minor)).to eq({})
     end
 
@@ -231,10 +232,6 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
         offer!('offer_or_abandon')
         expect(game.abandoned_minor?(minor)).to be(true)
       end
-    end
-
-    it 'rejects a plain Offer when the owner cannot merge' do
-      expect { offer!('offer_or_merge') }.to raise_error(Engine::GameError, /Cannot offer/)
     end
 
     it 'rejects an offer_or_abandon when the owner can merge' do

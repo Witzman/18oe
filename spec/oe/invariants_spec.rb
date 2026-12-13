@@ -128,8 +128,8 @@ RSpec.describe Oe::Invariants do
       major = helpers.start_major!(g, "LNWR", player)
       minor = helpers.start_minor!(g, "B", player, "SP")
       g.hexes.find { |h| h.id == "Q38" }.tile.cities[0].place_token(minor, minor.next_token, free: true, check_tokenable: false)
-      helpers.act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-      helpers.act!(round, Engine::Action::Merge.new(minor, corporation: major))
+      helpers.act!(round, Engine::Action::Choose.new(player, choice: major.id))
+      helpers.act!(round, Engine::Action::Merge.new(player, corporation: minor))
       expect(minor.closed?).to be(false)
       expect(violations(g, :president_holds_presidency)).to be_empty
 

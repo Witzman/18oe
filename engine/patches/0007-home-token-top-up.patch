@@ -1,8 +1,8 @@
 diff --git a/lib/engine/game/g_18_oe/game.rb b/lib/engine/game/g_18_oe/game.rb
-index 0164318..2470c6a 100644
+index 9227b11..70030c1 100644
 --- a/lib/engine/game/g_18_oe/game.rb
 +++ b/lib/engine/game/g_18_oe/game.rb
-@@ -985,6 +985,21 @@ module Engine
+@@ -996,6 +996,21 @@ module Engine
            self.class::TRACK_RIGHTS_COST[region] || 0
          end
  
@@ -25,10 +25,10 @@ index 0164318..2470c6a 100644
            @minor_floated_regions[entity.id] = region
            @minor_available_regions[region] -= 1
 diff --git a/lib/engine/game/g_18_oe/step/home_token.rb b/lib/engine/game/g_18_oe/step/home_token.rb
-index f5bd3cc..1eba700 100644
+index c17a9c9..bc02f06 100644
 --- a/lib/engine/game/g_18_oe/step/home_token.rb
 +++ b/lib/engine/game/g_18_oe/step/home_token.rb
-@@ -15,7 +15,8 @@ module Engine
+@@ -16,7 +16,8 @@ module Engine
  
                raise GameError, "Region #{region} is not available" unless @game.region_available?(region)
  
@@ -38,9 +38,9 @@ index f5bd3cc..1eba700 100644
                @game.claim_region!(action.entity, region)
              end
  
-@@ -25,6 +26,18 @@ module Engine
+@@ -53,6 +54,18 @@ module Engine
  
-             @game.fulfill_patronage!(action.entity, hex, lowest: true)
+             points - @round.tile_points_used
            end
 +
 +          private

@@ -22,8 +22,8 @@ export const usesKinds = (g: Game): boolean => STEPS.includes(g.state.prompt.ste
 
 /** The kind of one offered action; whatever is not recognised is `other`, so nothing becomes unreachable.
  *  `choose` is a collective type: it is told apart by `choice` and `target_type` (lib/oe/legal_actions.rb
- *  `stock_choices`: a private's choices, a corporation's remove/reserve/offer_or_merge, and a bare minor id
- *  for the merge offer), never by a label. */
+ *  `stock_choices`: a private's choices, a corporation's remove/reserve, and a bare RR id to start a
+ *  merger), never by a label. */
 export function kindOfAction(g: Game, a: Action): Kind {
   switch (a.type) {
     case "par": return parKind(g, a);
@@ -65,10 +65,9 @@ function chooseKind(a: Action): Kind {
   if (a.target_type === "corporation") {
     if (choice === "remove") return "remove_regional";
     if (choice === "reserve") return "reserve";
-    if (choice === "offer_or_merge") return "offer";
     return "other";
   }
-  return a.target === undefined || a.target === null ? "offer" : "other"; // a bare minor id: offer it for merging
+  return a.target === undefined || a.target === null ? "offer" : "other"; // a bare RR id: start a merger into it
 }
 
 /** Step 1: the kinds offered now, in the fixed order. Empty outside the stock and concession steps. */

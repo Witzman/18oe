@@ -3,8 +3,6 @@
 require 'spec_helper'
 require_relative 'helpers'
 
-# DEVIATION from upstream (owner decision 2026-11-22, engine/patches/0013): the market grid is that of the printed board
-# (nine rows, £30 to £550); the move expectations below use its coordinates.
 describe 'G18OE stock round (§4, §10)' do
   include G18OESpecHelpers
 

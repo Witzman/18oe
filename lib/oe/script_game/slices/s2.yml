@@ -19,9 +19,9 @@
 # first Level-5 train) is never played; the 3 player game reaches Phase 5 and plays it. Hence game 2 runs with
 # 3 players (`players: 3` in the slice file; one job per game: game 1 in full.yml, games 2 to 4 in games.yml). The targets under `combos` are reached;
 # the ones under `unreachable` are not. Game 3 (#492) and game 4 (#224) steer one target each and are not yet measured.
-# The director steers one thing for S2: it chooses a minor of its own for a merge (ScriptGame#start_merge, the
-# choice carries the minor's id and is no target); without it stock/MergeMinor/merge was never offered.
-# stock/BuySellParShares/choose:<minor id> (starting a merge) is keyed by the minor's id, so it cannot be a
+# The director steers one thing for S2: it chooses a RR to merge into (ScriptGame#start_merge, the
+# choice carries the RR's id and is no target); without it stock/MergeMinor/merge was never offered.
+# stock/BuySellParShares/choose:<RR id> (starting a merge) is keyed by the RR's id, so it cannot be a
 # stable target; the merge is counted as stock/MergeMinor/merge.
 #
 # Not targets, and why (#481; read by nobody at run time, spec/oe/s2_targets_spec.rb fails if a key here becomes
@@ -30,6 +30,11 @@ slice: S2
 unreachable:
   consolidation/Consolidate/choose:offer_or_abandon: >-
     Offered only to the owner of a minor who has no major to merge it into and no regional. The rush games that reach the Consolidation round (game 2, 3 players, Phase 5) did not offer it (CI runs of #481); 4 to 6 player games end in Train Phase 4 before the round. A small scenario shows the enumerator offers it (spec/oe/s2_targets_spec.rb); steering a game to that state is the target-driven director of #118.
+  consolidation/MergeOffer/choose:merge_offer: >-
+    A merger offer exists only after `offer_or_abandon` (see above), so it is as rare as that; the small scenario shows
+    the enumerator offers the answer (spec/oe/s2_targets_spec.rb); steering a game there is the director of #118.
+  consolidation/MergeOffer/pass: >-
+    As `choose:merge_offer` (spec/oe/s2_targets_spec.rb, #118).
 games:
   - name: rush game, conversions, merges and discards
     seed: 1
@@ -37,10 +42,7 @@ games:
     rush: true
     combos:
       - stock/BuySellParShares/convert
-      - stock/BuySellParShares/choose:offer_or_merge
       - stock/MergeMinor/merge
-      - stock/MergeOffer/choose:merge_offer
-      - stock/MergeOffer/pass
       - stock/MergeToken/place_token
       - stock/MergeToken/pass
       - stock/MergeDiscardTrain/discard_train
@@ -53,9 +55,7 @@ games:
     rush: true
     players: 3
     combos:
-      - consolidation/Consolidate/choose:offer_or_merge
-      - consolidation/MergeOffer/choose:merge_offer
-      - consolidation/MergeOffer/pass
+      - consolidation/MergeMinor/merge
   - name: rush game with 3 players, a regional kept for the consolidation round
     seed: 1
     finish: false

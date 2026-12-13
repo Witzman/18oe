@@ -609,6 +609,10 @@ module Oe
         corp = safe { game.corporation_by_id(choice) }
         label = safe { step.entity_choices(corp)[choice] } if corp
       end
+      # Starting a merger (§10.5): the choice is the id of the RR, for which the step has no text.
+      if label.nil? && !action.target && %i[major national].include?(safe { game.corporation_by_id(choice)&.type })
+        label = "Merge a minor into #{choice}"
+      end
       label.to_s.empty? ? choice.to_s : label.to_s
     end
 

@@ -190,7 +190,7 @@ RSpec.describe Oe::LegalActions do
     it "offers only accepted actions in a consolidation round" do
       played = play(consolidation_build, seed: 4, steps: 60, every: 3)
 
-      expect(played.classes.keys).to include(a_string_matching(%r{Consolidate/Convert}), a_string_matching(%r{MergeOffer/Choose}))
+      expect(played.classes.keys).to include(a_string_matching(%r{Consolidate/Convert}), a_string_matching(%r{MergeMinor/Merge}))
       expect_all_accepted(consolidation_build, played)
     end
 

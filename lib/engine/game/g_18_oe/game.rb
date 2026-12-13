@@ -7,8 +7,8 @@ require_relative 'stock_market'
 require_relative 'graph'
 require_relative 'sea_routes'
 require_relative 'nationals'
-require_relative 'bbbt'
 require_relative 'first_round_insolvency'
+require_relative 'bbbt'
 require_relative 'train'
 require_relative '../base'
 require_relative 'depot'
@@ -16,6 +16,7 @@ require_relative 'round/consolidation'
 require_relative 'round/concession'
 require_relative 'round/fast_start'
 require_relative 'step/assign'
+require_relative 'step/bbbt_ability'
 require_relative 'step/consolidate'
 require_relative 'step/fast_start_capital'
 require_relative 'step/form_national'
@@ -27,8 +28,7 @@ require_relative 'step/merge_token'
 require_relative 'step/concession'
 require_relative 'step/choose_operating_position'
 require_relative 'step/reserve_share'
-require_relative 'step/protect_share'
-require_relative 'step/custody_share'
+require_relative 'step/bbbt_response'
 require_relative 'step/orient_express_bonus'
 require_relative 'step/transfer_tokens'
 require_relative 'step/route'
@@ -45,28 +45,30 @@ module Engine
         include G18OE::Map
         include G18OE::SeaRoutes
         include G18OE::Nationals
-        include G18OE::Bbbt
         include G18OE::FirstRoundInsolvency
+        include G18OE::BBBT
         attr_accessor :minor_regional_order, :minor_available_regions, :minor_floated_regions,
                       :consolidation_triggered, :consolidation_complete
-        attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability,
-                    :hochberg_token_hex, :swift_metropolitan_train, :removed_regionals
+        attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability, :hochberg_token_hex,
+                    :swift_metropolitan_train, :removed_regionals, :bbbt_private
 
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
 
-        # The grid of the printed Info Board (nine rows, 30 to 550; every row starts at the physical column of its leftmost
-        # field, so the major par column (C) is column 4 and the regional par column (p) column 2 in each row).
         MARKET = [
-          ['', '', '', '110', '120C', '135', '150', '165', '180', '200', '225', '250', '280', '310', '350', '390', '440', '490', '550'],
-          ['', '', '90p', '100', '110C', '120', '135', '150', '165', '180', '200', '225', '250', '280', '310', '350', '390', '440', '490'],
-          ['', '75', '80p', '90', '100C', '110', '120', '135', '150', '165', '180', '200', '225', '250', '280', '310'],
-          ['65', '70', '75p', '80', '90C', '100', '110', '120', '135', '150', '165', '180', '200'],
-          ['60', '65', '70p', '75', '80C', '90', '100', '110', '120', '135', '150'],
-          ['55', '60', '65p', '70', '75C', '80', '90', '100', '110'],
-          ['50', '55', '60p', '65', '70', '75', '80'],
-          ['40', '50', '55', '60', '65', '70'],
-          ['30', '40', '50', '55', '60'],
+          ['', '', '', '110,arrow:down|right', '120C,arrow:right', '135,arrow:right', '150,arrow:right', '165,arrow:right',
+           '180,arrow:right', '200,arrow:right', '225,arrow:right', '250,arrow:right', '280,arrow:right',
+           '310,arrow:right', '350,arrow:right', '390,arrow:right', '440,arrow:right', '490,arrow:right', '550'],
+          ['', '', '90p,arrow:down|right', '100', '110C', '120', '135', '150', '165',
+           '180', '200', '225', '250', '280', '310', '350', '390', '440', '490'],
+          ['', '75,arrow:down|right', '80p', '90', '100C', '110', '120', '135', '150',
+           '165', '180', '200', '225', '250', '280', '310'],
+          %w[65,arrow:down|right 70 75p 80 90C 100 110 120 135 150 165 180 200],
+          %w[60 65 70p 75 80C 90 100 110 120 135 150],
+          %w[55 60 65p 70 75C 80 90 100 110],
+          %w[50 55 60p 65 70 75 80],
+          %w[40 50 55 60 65 70],
+          %w[30 40 50 55 60],
         ].freeze
 
         PASS_THROUGH_TOKENS = {
@@ -563,6 +565,8 @@ module Engine
           @first_or_complete = false
           @reserved_shares = []
           @face_down_privates = []
+          @bbbt_private = company_by_id('BBBT')
+          @custodial_share = nil
           @hochberg_token_hex = nil
           @hochberg_printed_revenue = {}
           setup_nationals
@@ -631,13 +635,13 @@ module Engine
         end
 
         def pass_through_hex?(company, hex)
-          !hex.tile.cities.empty? && port_hex?(hex) == pass_through_token_definitions[company.sym][:port]
+          return false if hex.tile.cities.empty? || metropolis_hex?(hex)
+
+          port_hex?(hex) == pass_through_token_definitions[company.sym][:port]
         end
 
         def pass_through_cities(corporation)
-          @pass_through_city_cache ||= {}
-          @pass_through_city_cache[corporation] ||=
-            @pass_through_tokens.values.filter_map { |token| token.city if token.corporation == corporation }
+          @pass_through_tokens.values.filter_map { |token| token.city if token.corporation == corporation }
         end
 
         def pass_through_city?(city, corporation)
@@ -706,7 +710,6 @@ module Engine
           )
           city.exchange_token(token, extra_slot: true)
           @pass_through_tokens[company] = token
-          @pass_through_city_cache = nil
           hex = city.hex
           @log << "#{corporation.name} (#{company.sym}) places the #{company.name} token on "\
                   "#{hex.name} (#{hex.location_name})"
@@ -904,7 +907,10 @@ module Engine
         end
 
         def company_status_str(company)
-          'Face down' if face_down_private?(company)
+          statuses = []
+          statuses << 'Face down' if face_down_private?(company)
+          statuses << bbbt_marker_status if company == @bbbt_private
+          statuses.join('; ') unless statuses.empty?
         end
 
         def player_companies_value(player)
@@ -1188,22 +1194,25 @@ module Engine
           ([entity_track_rights_zone(corp)] + merged_zones).compact.uniq
         end
 
-        def merge_candidates(player, minor)
-          return [] unless @phase.available?('3')
-          return [] if minor.type != :minor || !minor.floated? || minor.owner != player
+        def merge_eligible?(minor, major)
+          return false unless @phase.available?('3')
+          return false if minor.type != :minor || !minor.floated? || !minor.owner&.player?
+          return false if !%i[major national].include?(major.type) || !major.floated?
+          return false if @round.merged_majors.include?(major)
 
-          @corporations.select do |corporation|
-            %i[major national].include?(corporation.type) &&
-              corporation.floated? &&
-              corporation.president?(player) &&
-              !@round.merged_majors.include?(corporation)
+          !!(merge_share(major, minor.owner) || @loading || merge_connected?(minor, major))
+        end
+
+        def merge_minors(player, major)
+          @corporations.select do |minor|
+            (major.president?(player) || minor.owner == player) && merge_eligible?(minor, major)
           end
         end
 
         def merge_targets(player, minor)
-          merge_candidates(player, minor).select do |corporation|
-            merge_share(corporation) || @loading || merge_connected?(minor, corporation)
-          end
+          return [] if minor.owner != player
+
+          @corporations.select { |major| major.president?(player) && merge_eligible?(minor, major) }
         end
 
         def merge_graph
@@ -1215,11 +1224,14 @@ module Engine
           minor.placed_tokens.any? { |token| nodes.key?(token.city) }
         end
 
-        # RB 14.4 (2): a share in custodianship is the one "exchanged when merging in a minor".
-        def merge_share(major)
-          treasury = major.treasury_shares.reject(&:president)
-          treasury.find { |share| bbbt_custody?(share) } || treasury.first ||
-            @share_pool.shares_by_corporation[major].first
+        def merge_share(major, minor_owner = nil)
+          share = major.treasury_shares.find do |treasury_share|
+            !treasury_share.president && treasury_share != custodial_share(major)
+          end
+          return share if share
+          return custodial_share(major) if minor_owner && minor_owner == bbbt_owner
+
+          @share_pool.shares_by_corporation[major].first
         end
 
         def abandoned_minor_price
@@ -1261,7 +1273,7 @@ module Engine
               corporation.type == :major &&
                 corporation.floated? &&
                 corporation.president?(player) &&
-                corporation.treasury_shares.any? { |share| !share.president } &&
+                mergeable_treasury_share?(corporation, owner) &&
                 !@round.merged_majors.include?(corporation)
             end
           end
@@ -1507,7 +1519,6 @@ module Engine
               new_stock_round
             when Engine::Round::Stock
               @reserved_shares = []
-              bbbt_end_of_stock_round!
               remove_major_par_markers!
               round = super
               @operating_rounds = final_operating_rounds if @turn == @final_turn
@@ -1561,6 +1572,12 @@ module Engine
 
         def remove_major_par_markers!
           @corporations.each { |c| c.always_market_price = true if c.type == :major }
+        end
+
+        def sell_movement(corporation = nil)
+          return :none if corporation && @round&.stock? && protected_share_value?(corporation)
+
+          super
         end
 
         def regionals_in_play
@@ -1620,6 +1637,8 @@ module Engine
         def status_array(corporation)
           lines = []
           lines << [track_rights_status(corporation)] if corporation.type == :regional
+          lines << ["Custodianship: #{bbbt_owner.name}"] if custodial_share(corporation) && bbbt_owner
+          lines << ['Share value protected (BBBT)'] if protected_share_value?(corporation)
           lines << ["National (#{entity_track_rights_zone(corporation)})"] if national?(corporation)
           lines << ['Orient Express marker'] if orient_express_marker?(corporation)
           port_authorities(corporation).each { |sea| lines << [port_authority_name(sea)] }
@@ -1784,6 +1803,8 @@ module Engine
             G18OE::Step::MergeDiscardTrain,
             G18OE::Step::MergeMinor,
             G18OE::Step::MergeOffer,
+            G18OE::Step::BBBTAbility,
+            G18OE::Step::BBBTResponse,
             G18OE::Step::Consolidate,
           ])
         end
@@ -1920,10 +1941,9 @@ module Engine
             G18OE::Step::MergeToken,
             G18OE::Step::MergeDiscardTrain,
             G18OE::Step::MergeMinor,
-            G18OE::Step::MergeOffer,
             G18OE::Step::ReserveShare,
-            G18OE::Step::ProtectShare,
-            G18OE::Step::CustodyShare,
+            G18OE::Step::BBBTAbility,
+            G18OE::Step::BBBTResponse,
             G18OE::Step::BuySellParShares,
           ])
         end
@@ -1941,6 +1961,7 @@ module Engine
 
         def operating_round(round_num)
           Round::G18OE::Operating.new(self, [
+            G18OE::Step::BBBTAbility,
             G18OE::Step::SpecialChoose,
             G18OE::Step::ChooseOperatingPosition,
             G18OE::Step::BuyPortAuthority,
@@ -1980,7 +2001,22 @@ module Engine
         end
 
         def init_graph
-          G18OE::Graph.new(self, check_tokens: true)
+          G18OE::Graph.new(self)
+        end
+
+        def token_graph_for_entity(entity)
+          return @graph if pass_through_cities(entity).empty?
+
+          @token_graph ||= G18OE::Graph.new(self, check_tokens: true)
+        end
+
+        def can_run_route?(entity)
+          token_graph_for_entity(entity).route_info(entity)&.dig(:route_available)
+        end
+
+        def clear_graph
+          super
+          @token_graph&.clear
         end
 
         def check_other(route)
@@ -2033,14 +2069,14 @@ module Engine
         end
 
         def orient_express_reachable?(corporation)
-          connected = graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
+          connected = token_graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
           connected.intersect?(orient_express_origin_hexes) && connected.intersect?(orient_express_destination_hexes)
         end
 
         def orient_express_run?(route)
           return false unless route.corporation&.type == :major
 
-          visited = route.visited_stops.map(&:hex)
+          visited = counted_stops(route).map(&:hex)
           visited.intersect?(orient_express_destination_hexes) && visited.intersect?(orient_express_origin_hexes) &&
             orient_express_run_includes_land_track?(route)
         end

@@ -38,8 +38,8 @@ RSpec.describe "S2 target list, conversions, merges and train discards (#224)" d
   end
 
   def merge!(round, owner, minor, major)
-    act!(round, Engine::Action::Choose.new(owner, choice: minor.id))
-    act!(round, Engine::Action::Merge.new(minor, corporation: major))
+    act!(round, Engine::Action::Choose.new(owner, choice: major.id))
+    act!(round, Engine::Action::Merge.new(owner, corporation: minor))
   end
 
   def pass_all!(round, klass)
@@ -49,14 +49,12 @@ RSpec.describe "S2 target list, conversions, merges and train discards (#224)" d
   # key => the keys that scenario proves (the first state it reaches is the one the keys are read from)
   SCENARIOS = {
     "stock convert" => %w[stock/BuySellParShares/convert],
-    "stock offer to the other presidents" => %w[stock/BuySellParShares/choose:offer_or_merge],
     "stock merge" => %w[stock/MergeMinor/merge],
-    "stock merge offer" => %w[stock/MergeOffer/choose:merge_offer stock/MergeOffer/pass],
     "stock merge token" => %w[stock/MergeToken/place_token stock/MergeToken/pass],
     "stock merge train" => %w[stock/MergeDiscardTrain/discard_train stock/MergeDiscardTrain/pass],
     "consolidation" => %w[consolidation/Consolidate/convert],
     "consolidation abandon" => %w[consolidation/Consolidate/choose:offer_or_abandon],
-    "consolidation offer" => %w[consolidation/Consolidate/choose:offer_or_merge],
+    "consolidation merge" => %w[consolidation/MergeMinor/merge],
     "consolidation answer" => %w[consolidation/MergeOffer/choose:merge_offer consolidation/MergeOffer/pass],
     "national formation" => %w[operating/FormNational/choose:convert operating/FormNational/choose:done],
     "lower train limit" => %w[operating/DiscardTrain/discard_train],
@@ -73,24 +71,12 @@ RSpec.describe "S2 target list, conversions, merges and train discards (#224)" d
     start_regional!(game, "LNWR", round.current_entity)
   end
 
-  def state_stock_offer_to_the_other_presidents
-    round = merge_round!
-    start_minor!(game, "B", round.current_entity, "SP")
-    start_major!(game, "LNWR", game.players.last)
-  end
-
   def state_stock_merge
     round = merge_round!
     owner = round.current_entity
-    start_major!(game, "LNWR", owner)
-    act!(round, Engine::Action::Choose.new(owner, choice: start_minor!(game, "B", owner, "SP").id))
-  end
-
-  def state_stock_merge_offer
-    round = merge_round!
-    owner = round.current_entity
-    start_major!(game, "LNWR", game.players.last)
-    act!(round, Engine::Action::Choose.new(owner, choice: "offer_or_merge", target: start_minor!(game, "B", owner, "SP")))
+    major = start_major!(game, "LNWR", owner)
+    start_minor!(game, "B", owner, "SP")
+    act!(round, Engine::Action::Choose.new(owner, choice: major.id))
   end
 
   def state_stock_merge_token
@@ -112,8 +98,8 @@ RSpec.describe "S2 target list, conversions, merges and train discards (#224)" d
     pass_all!(round, Engine::Game::G18OE::Step::MergeToken)
   end
 
-  # A minor's owner without a regional may offer it to the other presidents (§10.6); a president of a
-  # regional has to convert it first; one with a major of its own may merge (the offer is then to the others).
+  # A minor's owner without a regional and without a RR of its own may offer it to the other presidents (§10.6); a
+  # president of a regional has to convert it first; one with a major of its own merges into it.
   def consolidation_round!(regional_owner: 1, own_major: false)
     start_major!(game, "GWR", game.players[0]) if own_major
     allow(game).to receive(:major_phase?).and_return(true)
@@ -133,13 +119,14 @@ RSpec.describe "S2 target list, conversions, merges and train discards (#224)" d
     consolidation_round!
   end
 
-  def state_consolidation_offer
+  def state_consolidation_merge
     consolidation_round!(own_major: true)
+    act!(game.round, Engine::Action::Choose.new(game.players[0], choice: "GWR"))
   end
 
   def state_consolidation_answer
-    consolidation_round!(own_major: true)
-    act!(game.round, Engine::Action::Choose.new(game.players[0], choice: "offer_or_merge", target: game.corporation_by_id("B")))
+    consolidation_round!
+    act!(game.round, Engine::Action::Choose.new(game.players[0], choice: "offer_or_abandon", target: game.corporation_by_id("B")))
   end
 
   def state_national_formation
