@@ -56,20 +56,21 @@ module Engine
             sym: 'BBBT',
             value: 40,
             revenue: 10,
-            desc: 'One marker. Exercise one of three abilities: '\
-                  '(1) During any SR or a controlled RR\'s OR, re-set the par value of one owned regional or major '\
-                  'to any valid par value for that type. '\
-                  '(2) Place one share of any RR into custodianship — reserved for the owner; '\
-                  'place this private\'s marker on the share. '\
-                  '(3) At any time during a SR, prevent one RR\'s share marker from moving DOWN for the rest of that SR; '\
-                  'place this private\'s marker on that share marker. '\
-                  'Exercising ability (2) or (3) closes this private at end of the SR.',
+            desc: 'One marker; exercise one of three abilities, then remove this private from the game. '\
+                  '(1) On your own stock action in any SR, or during a controlled RR\'s OR, re-set the par value of '\
+                  'one regional or major you own that has a par marker, to another valid par value for its type; '\
+                  'the marker moves permanently (a major\'s share value moves with it). '\
+                  '(2) At any time during a SR, reserve one share of a RR you own from its treasury for yourself: '\
+                  'place the marker on that share; no one else may buy it until you buy it or it is exchanged in a '\
+                  'merger. For a regional both secondary shares must still be in its treasury. '\
+                  '(3) At any time during a SR, place the marker on one RR\'s share value marker: it cannot move '\
+                  'DOWN for the rest of that SR. The certificate is removed when the SR ends.',
             abilities: [
               {
                 type: 'choose_ability',
                 owner_type: 'player',
                 when: 'owning_player_or_turn',
-                choices: {},
+                count: 1,
               },
             ],
             auction_row: 2,
@@ -83,12 +84,12 @@ module Engine
             value: 60,
             revenue: 15,
             desc: 'One marker and one token. During a controlled RR\'s Place Token step, place the token in any '\
-                  'port city at no cost (does not consume a token position). '\
+                  'non-Metropolis port city at no cost (does not consume a token position). '\
                   'The owning RR may use this city as a private or public port for sea crossings. '\
                   'The owning RR\'s trains do not count this city toward their city limit or collect revenue there, '\
                   'and other RRs\' tokens in the city do not block them. '\
-                  'The token city need not be reachable but may not serve as the sole token on a route, '\
-                  'nor be used to place further tokens.',
+                  'The token city need not be reachable but may not serve as the sole token on a route. '\
+                  'It may be used to lay track but not to place further tokens.',
             abilities: [
               {
                 type: 'token',
@@ -110,11 +111,11 @@ module Engine
             value: 60,
             revenue: 15,
             desc: 'One marker and one token. During a controlled RR\'s Place Token step, place the token in any '\
-                  'non-port city at no cost (does not consume a token position). '\
+                  'non-Metropolis non-port city at no cost (does not consume a token position). '\
                   'The owning RR\'s trains do not count this city toward their city limit or collect revenue there, '\
                   'and other RRs\' tokens in the city do not block them. '\
-                  'The token city need not be reachable but may not serve as the sole token on a route, '\
-                  'nor be used to place further tokens.',
+                  'The token city need not be reachable but may not serve as the sole token on a route. '\
+                  'It may be used to lay track but not to place further tokens.',
             abilities: [
               {
                 type: 'token',
@@ -749,6 +750,7 @@ module Engine
                 type: 'train_discount',
                 discount: 0.1,
                 trains: [],
+                round_up: true,
                 description: '10% discount on the purchase price of all trains (including Pullman cars). '\
                              'Minor M still receives the full £15 royalty on Pullman purchases '\
                              'even when this discount applies.',

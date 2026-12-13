@@ -577,6 +577,7 @@ module Oe
       case step
       when Engine::Game::G18OE::Step::BuySellParShares then stock_choices(step, entity)
       when Engine::Game::G18OE::Step::IssueShares then issue_choices(step, entity)
+      when Engine::Game::G18OE::Step::BBBTAbility then corporation_choices(step, entity)
       else plain_choices(step, entity)
       end
     end
@@ -585,6 +586,13 @@ module Oe
       return [] unless step.respond_to?(:choices)
 
       step.choices.keys.map { |choice| A::Choose.new(entity, choice: choice) }
+    end
+
+    # Barclay, Bevan, Barclay and Tritton (§14.4): per corporation the step offers its choices.
+    def corporation_choices(step, entity)
+      step.choice_corporations(entity).flat_map do |corporation|
+        step.entity_choices(corporation).keys.map { |choice| A::Choose.new(entity, choice: choice, target: corporation) }
+      end
     end
 
     def issue_choices(step, entity)
@@ -599,8 +607,9 @@ module Oe
         step.entity_choices(target).each_key { |choice| actions << A::Choose.new(entity, choice: choice, target: target) }
       end
       if step.non_private_choices_allowed?(entity)
-        @game.corporations.each do |minor|
-          actions << A::Choose.new(entity, choice: minor.id) if minor.type == :minor && step.can_merge?(entity, minor)
+        # Starting a merger (§10.5): the choice is the RR the minor merges into.
+        @game.corporations.each do |major|
+          actions << A::Choose.new(entity, choice: major.id) if step.can_merge?(entity, major)
         end
       end
       actions
@@ -608,9 +617,9 @@ module Oe
 
     # ---- merge ------------------------------------------------------------
 
+    # A merger between two players takes an optional side payment (`price`, `payer`); none is enumerated.
     def generate_merge(step, _entity)
-      minor = step.mergeable_entity
-      step.mergeable_entities.map { |major| A::Merge.new(minor, corporation: major) }
+      step.mergeable_entities.map { |minor| A::Merge.new(step.initiator, corporation: minor) }
     end
 
     def generate_discard_train(step, entity)

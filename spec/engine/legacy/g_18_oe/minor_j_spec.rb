@@ -55,12 +55,12 @@ describe 'G18OE minor J, Grey Locomotive Works (§15.9)' do
     expect { buy!(j, card('2+2'), 80) }.to raise_error(Engine::GameError, /price/)
   end
 
-  # Chris' base ability rounds the discount down: 10 % of 225 is 22.50, the discount is 22, the RR pays 203.
-  it 'rounds the discount down on every side of a card (base Ability::TrainDiscount)' do
+  # Rounded in the railroad's favour: 10 % of 225 is 22.50, the discount is 23, the RR pays 202.
+  it 'rounds the discount up on every side of a card (base Ability::TrainDiscount)' do
     game.depot.upcoming.uniq(&:name).each do |train|
       train.variants.each_key do |side|
         price = train.variants[side][:price]
-        expect(discounted(j, train, side)).to eq(price - (price * 0.1).floor)
+        expect(discounted(j, train, side)).to eq(price - (price * 0.1).ceil)
         expect(discounted(k, train, side)).to eq(price)
       end
     end
@@ -81,8 +81,8 @@ describe 'G18OE minor J, Grey Locomotive Works (§15.9)' do
       allow(game).to receive(:major_phase?).and_return(true)
       game.phase.next!
       major
-      act!(sr, Engine::Action::Choose.new(sr.current_entity, choice: j.id))
-      act!(sr, Engine::Action::Merge.new(j, corporation: major))
+      act!(sr, Engine::Action::Choose.new(sr.current_entity, choice: major.id))
+      act!(sr, Engine::Action::Merge.new(sr.current_entity, corporation: j))
     end
 
     it 'gives the discount to the major' do

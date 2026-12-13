@@ -157,8 +157,9 @@ RSpec.describe Oe::RouteSearch, "sea crossings" do
       route = search(corp, train)[train].find { |r| stop_hexes(r) == %w[AA20 AB27 Z27] }
       detail = detail_of(route)
 
-      expect(detail[:ferries].size).to eq(2) # Valencia-Palma and Palma-Z27
-      expect(detail[:ferries].first).to include(ferry: "AA20-AB27", distance: 1)
+      # Valencia crosses the sea to Z27 (a public port since the Alger ruling upstream), then the ferry to Palma.
+      expect(detail[:sea].size).to eq(1)
+      expect(detail[:ferries]).to contain_exactly(include(ferry: "Z27-AB27", distance: 0))
       counted = detail[:sea].sum { |s| s[:counted] } + detail[:ferries].sum { |f| f[:counted] }
       expect(counted).to be >= game.sea_distance(route) # the detail does not apply the reductions
     end

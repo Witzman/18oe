@@ -48,8 +48,8 @@ describe 'G18OE minor G, two extra tile points (§15.7, §11.1)' do
     end
 
     def merge!
-      act!(round, Engine::Action::Choose.new(round.current_entity, choice: minor.id))
-      act!(round, Engine::Action::Merge.new(minor, corporation: major))
+      act!(round, Engine::Action::Choose.new(round.current_entity, choice: major.id))
+      act!(round, Engine::Action::Merge.new(round.current_entity, corporation: minor))
     end
 
     it 'moves the +2 to the major, so it gets 6 + 2 = 8 points' do

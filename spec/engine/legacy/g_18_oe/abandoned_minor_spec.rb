@@ -422,8 +422,7 @@ describe 'G18OE abandoning a minor (§9.5)' do
     end
 
     def offer!
-      own_major!
-      act!(round, Engine::Action::Choose.new(player, choice: 'offer_or_merge', target: minor))
+      offer_or_abandon!
     end
 
     def offer_or_abandon!
@@ -463,28 +462,12 @@ describe 'G18OE abandoning a minor (§9.5)' do
       expect(round.current_actions).to be_empty
     end
 
-    it 'goes straight to the owner merge choice after declines, with no pass' do
-      offer!
-      decline_all!
-      expect(round.merge_minor).to eq(minor)
-      expect(round.active_step.actions(minor.owner)).to eq(['merge'])
-    end
-
     it 'merges a single offer without asking the owner' do
       offer!
       accept!(rival)
       decline_all!
       expect(round.pending_acquisition[:corporation]).to eq(rival_major)
-      expect(round.merge_minor).to be_nil
-    end
-
-    it 'merges a single offer even when the owner could merge it' do
-      own = own_major!
-      act!(round, Engine::Action::Choose.new(player, choice: 'offer_or_merge', target: minor))
-      accept!(rival)
-      decline_all!
-      expect(game.merged_minors[rival_major]).to eq([minor])
-      expect(game.merged_minors[own]).to be_empty
+      expect(round.merge_target).to be_nil
     end
 
     it 'lets the owner choose among several offers, with no pass' do

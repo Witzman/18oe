@@ -338,15 +338,15 @@ module Oe
       prompt["actions"].find { |a| wanted.call(a) && corporation_type(a["entity"]) == :major }
     end
 
-    # A merge the president makes himself starts with a choice of the minor's id (no target; the choices with a
-    # target are the offers). It is no target of its own (its key carries the id), so the bot takes it only by
-    # chance; while the merge step's action is missing the director chooses a minor (#481).
+    # A merger starts with a choice of the RR's id (no target; the choices with a target are other things). It is no
+    # target of its own (its key carries the id), so the bot takes it only by chance; while the merge step's action is
+    # missing the director chooses such an RR (#481).
     MERGE_TARGET = "stock/MergeMinor/merge"
 
     def start_merge(round, step, prompt, missing)
       return nil unless round == "stock" && step == "BuySellParShares" && missing.include?(MERGE_TARGET)
 
-      prompt["actions"].find { |a| a["type"] == "choose" && !a["target"] && corporation_type(a["choice"]) == :minor }
+      prompt["actions"].find { |a| a["type"] == "choose" && !a["target"] && %i[major national].include?(corporation_type(a["choice"])) }
     end
 
     # The Consolidation round offers `convert` only to the president of a regional that is still there (#492). The

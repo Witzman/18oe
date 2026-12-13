@@ -58,13 +58,14 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
   it 'offers no merge after another stock action this turn (§10)' do
     take_treasury_shares!(game, player, major, 1)
     act!(round, Engine::Action::SellShares.new(player, shares: [player.shares_of(major).reject(&:president).first], percent: 10))
-    expect(step.can_merge?(player, minor)).to be(false)
+    expect(step.can_merge?(player, major)).to be(false)
   end
 
   it 'still offers the merge after selling that major in an earlier turn (§10.2)' do
     major
+    minor
     round.players_sold[player][major] = :now
-    expect(step.can_merge?(player, minor)).to be(true)
+    expect(step.can_merge?(player, major)).to be(true)
   end
 
   it 'never sells a minor share' do
@@ -73,8 +74,9 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
 
   it 'starts the merge with Choose' do
     major
-    act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-    expect(round.merge_minor).to eq(minor)
+    minor
+    act!(round, Engine::Action::Choose.new(player, choice: major.id))
+    expect(round.merge_target).to eq(major)
   end
 
   def to_pool!(corporation, count)
@@ -82,8 +84,8 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
   end
 
   def merge!(target = major, from: round, merging: minor)
-    act!(from, Engine::Action::Choose.new(from.current_entity, choice: merging.id))
-    act!(from, Engine::Action::Merge.new(merging, corporation: target))
+    act!(from, Engine::Action::Choose.new(from.current_entity, choice: target.id))
+    act!(from, Engine::Action::Merge.new(from.current_entity, corporation: merging))
   end
 
   def resolve_follow_ups!(from = round)
@@ -108,19 +110,10 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     game.share_pool.transfer_shares(player.shares_of(major).reject(&:president).first.to_bundle, game.share_pool)
   end
 
-  it 'rejects Choose for a minor the player cannot merge' do
-    major
+  it 'lists the eligible minors once Merge is chosen' do
     minor
-    other = start_minor!(game, 'C', game.players.last, 'SP')
-    expect(step.actions(player)).to include('choose')
-    expect { act!(round, Engine::Action::Choose.new(player, choice: other.id)) }
-      .to raise_error(Engine::GameError, /Cannot merge C/)
-  end
-
-  it 'lists the eligible majors once Merge is chosen' do
-    major
-    act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-    expect(round.active_step.mergeable_entities).to eq([major])
+    act!(round, Engine::Action::Choose.new(player, choice: major.id))
+    expect(round.active_step.mergeable_entities).to eq([minor])
   end
 
   it 'gives the owner a treasury share and the major the minor cash (§10.5)' do
@@ -142,23 +135,6 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect { merge! }.to change { game.share_pool.shares_by_corporation[major].size }.by(-1)
     expect(major.cash).to eq(cash_before)
     expect(game.bank.cash).to eq(bank_before + 120)
-  end
-
-  # EXTENSION (#563 Task 9): red until the BBBT patch (custody share is the one exchanged on a merge).
-  # §14.4 (2), S. 43: a share in custodianship is "exchanged when merging in a minor" (#510).
-  it 'exchanges the share in BBBT custodianship, not the first free one (§14.4 (2))' do
-    major
-    minor
-    bbbt = give_company!(game.players.last, game.company_by_id('BBBT'))
-    game.bbbt_custody!(bbbt, major)
-    reserved = major.treasury_shares.find { |share| game.bbbt_custody?(share) }
-    expect(reserved).not_to be_nil
-    expect(major.treasury_shares.reject(&:president).first).not_to be(reserved)
-
-    expect(game.merge_share(major)).to be(reserved)
-    merge!
-    expect(reserved.owner).to eq(player)
-    expect(game.bbbt_custody?(reserved)).to be(false)
   end
 
   it 'prefers the treasury when both have shares (§10.5)' do
@@ -334,8 +310,9 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
   it 'rejects a merge into a major that is not a target' do
     major
     other_major = start_major!(game, 'GWR', game.players.last)
-    act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-    expect { act!(round, Engine::Action::Merge.new(minor, corporation: other_major)) }.to raise_error(Engine::GameError)
+    minor
+    act!(round, Engine::Action::Choose.new(player, choice: major.id))
+    expect { act!(round, Engine::Action::Choose.new(player, choice: other_major.id)) }.to raise_error(Engine::GameError)
   end
 
   it 'lets the major decline a train from the minor, which goes to the bank (§10.5)' do

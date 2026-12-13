@@ -20,8 +20,8 @@ describe 'G18OE merge of a minor, review against §10.5 (#511)' do
   end
 
   def merge!(target = major, merging: minor)
-    act!(round, Engine::Action::Choose.new(round.current_entity, choice: merging.id))
-    act!(round, Engine::Action::Merge.new(merging, corporation: target))
+    act!(round, Engine::Action::Choose.new(round.current_entity, choice: target.id))
+    act!(round, Engine::Action::Merge.new(round.current_entity, corporation: merging))
   end
 
   def place_minor_token!(hex_id, index = 0, owner: minor)

@@ -199,7 +199,7 @@ describe 'G18OE pass and par rules by phase (#493)' do
       minor = minor!
       start_major!(game, 'PLM', owner)
 
-      expect(step.can_merge?(owner, minor)).to be(true)
+      expect(game.merge_targets(owner, minor)).not_to be_empty
       expect(step.actions(owner)).not_to include('pass')
     end
 
@@ -207,7 +207,7 @@ describe 'G18OE pass and par rules by phase (#493)' do
       minor = minor!
       start_major!(game, 'LNWR', game.players[1])
 
-      expect(step.can_merge?(owner, minor)).to be(false)
+      expect(game.merge_targets(owner, minor)).to be_empty
       expect(step.actions(owner)).not_to include('pass')
       expect(step.entity_choices(minor)).to include('offer_or_abandon')
     end

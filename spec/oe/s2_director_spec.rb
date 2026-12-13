@@ -24,17 +24,18 @@ RSpec.describe "S2 director steering (#481)" do
   end
 
   describe "starting a merge" do
-    let(:take_minor) { { "type" => "choose", "entity" => game.players.first.id, "choice" => minor.id } }
-    let(:offer) { { "type" => "choose", "entity" => game.players.first.id, "choice" => "offer_or_merge", "target" => minor.id } }
+    let(:major) { start_major!(game, "LNWR", game.players.first) }
+    let(:take_major) { { "type" => "choose", "entity" => game.players.first.id, "choice" => major.id } }
+    let(:offer) { { "type" => "choose", "entity" => game.players.first.id, "choice" => "offer_or_abandon", "target" => minor.id } }
     let(:pass) { { "type" => "pass", "entity" => game.players.first.id } }
 
-    it "chooses the minor itself while stock/MergeMinor/merge is missing" do
-      expect(script.send(:director, "stock", "BuySellParShares", prompt(pass, offer, take_minor))).to eq(take_minor)
+    it "chooses the RR to merge into while stock/MergeMinor/merge is missing" do
+      expect(script.send(:director, "stock", "BuySellParShares", prompt(pass, offer, take_major))).to eq(take_major)
     end
 
     it "leaves the question to the bot once the target is reached" do
       script.instance_variable_set(:@targets, [])
-      expect(script.send(:director, "stock", "BuySellParShares", prompt(pass, offer, take_minor))).to be_nil
+      expect(script.send(:director, "stock", "BuySellParShares", prompt(pass, offer, take_major))).to be_nil
     end
   end
 

@@ -22,8 +22,8 @@ describe 'G18OE privates of a minor that merges or is abandoned' do
   end
 
   def merge!
-    act!(round, Engine::Action::Choose.new(round.current_entity, choice: minor.id))
-    act!(round, Engine::Action::Merge.new(minor, corporation: major))
+    act!(round, Engine::Action::Choose.new(round.current_entity, choice: major.id))
+    act!(round, Engine::Action::Merge.new(round.current_entity, corporation: minor))
   end
 
   def pass_tokens!
@@ -116,8 +116,8 @@ describe 'G18OE privates of a minor that merges or is abandoned' do
       national = start_major!(game, 'PLM', player)
       game.form_national!(national)
       game.place_pass_through_token!(shtc, minor, port_city)
-      act!(round, Engine::Action::Choose.new(round.current_entity, choice: minor.id))
-      act!(round, Engine::Action::Merge.new(minor, corporation: national))
+      act!(round, Engine::Action::Choose.new(round.current_entity, choice: national.id))
+      act!(round, Engine::Action::Merge.new(round.current_entity, corporation: minor))
       expect(pass_token_for(minor)).to be_empty
       expect(pass_token_for(national)).to be_empty
     end

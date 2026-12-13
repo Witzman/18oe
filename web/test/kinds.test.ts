@@ -92,12 +92,11 @@ test("par of a minor is Minor floaten, of a regional Regional floaten (stock rou
   assert.deepEqual(kindsOf(gg), ["float_regional", "float_minor"]);
 });
 
-test("constructed: choices no fixture holds (reserve, offer_or_merge, bbbt, convert, trade) and unknown types", () => {
+test("constructed: choices no fixture holds (reserve, bbbt, convert, trade) and unknown types", () => {
   const g = games["stock-pool"]!;
   const ch = (choice: string, target?: string, target_type?: string): Action => ({ type: "choose", entity: "p0", entity_type: "player", choice, ...(target ? { target, target_type } : {}) });
   const cases: [Action, Kind][] = [
     [ch("reserve", "LNWR", "corporation"), "reserve"],
-    [ch("offer_or_merge", "LNWR", "corporation"), "offer"],
     [ch("L"), "offer"],
     [ch("bbbt_custody:LNWR", "BBBT", "company"), "private_act"],
     [ch("bbbt_protect:LNWR", "BBBT", "company"), "private_act"],
