@@ -89,16 +89,17 @@ describe 'G18OE forced train purchase (§11.6.4, #354)' do
     end
 
     it 'finds the cheapest train in the Open Market too' do
-      cheap = game.depot.upcoming.find { |t| t.name == '2+2' }
+      cheap = game.depot.upcoming.find { |t| t.name == '3' }
       remove_from_depot!('2+2')
+      remove_from_depot!('3')
       game.depot.discarded << cheap
       game.depot.depot_trains(clear: true)
       expect(cheapest).to eq(cheap)
 
-      act!(round, buy(lnwr, cheap, 100))
+      act!(round, buy(lnwr, cheap, 200))
 
       expect(lnwr.trains).to eq([cheap])
-      expect(alice.cash).to eq(500 - 20)
+      expect(alice.cash).to eq(500 - 120)
     end
 
     it 'may buy from another railroad only with the treasury, not with the president\'s cash' do

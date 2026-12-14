@@ -26,9 +26,13 @@ describe 'G18OE privates of a minor that merges or is abandoned' do
     act!(round, Engine::Action::Merge.new(round.current_entity, corporation: minor))
   end
 
-  def pass_tokens!
-    token_step = Engine::Game::G18OE::Step::MergeToken
-    act!(round, Engine::Action::Pass.new(round.current_entity)) while round.active_step.is_a?(token_step)
+  # Station tokens are declined; a pass-through token of the minor is taken (§14.5, §14.6).
+  def resolve_tokens!
+    while round.active_step.is_a?(Engine::Game::G18OE::Step::MergeToken)
+      entity = round.current_entity
+      take = round.active_step.actions(entity).include?('choose')
+      act!(round, take ? Engine::Action::Choose.new(entity, choice: 'take') : Engine::Action::Pass.new(entity))
+    end
   end
 
   # Chris: the SML train is taken from the rusted pool of the Locomotive Works (acquire_swift_metropolitan_train!).
@@ -55,7 +59,7 @@ describe 'G18OE privates of a minor that merges or is abandoned' do
       major
       sml_train = give_sml_train!(minor)
       merge!
-      pass_tokens!
+      resolve_tokens!
       expect(major.trains).to include(sml_train)
       expect(round.active_step).not_to be_a(Engine::Game::G18OE::Step::MergeDiscardTrain)
       expect(sml_train.extra).to be true
@@ -67,23 +71,21 @@ describe 'G18OE privates of a minor that merges or is abandoned' do
       ordinary = game.depot.upcoming.first
       game.buy_train(minor, ordinary, :free)
       merge!
-      pass_tokens!
+      resolve_tokens!
       step = round.active_step
       expect(step).to be_a(Engine::Game::G18OE::Step::MergeDiscardTrain)
       expect(step.trains(major)).to eq([ordinary])
     end
   end
 
-  # EXTENSION (#563 Task 9, patch 'pass-through tokens follow a merging minor'): red on Chris' engine. A merge into a
-  # major moves the token to the major, a merge into a national and an abandonment remove it (owner decision 2026-11-20, #509).
+  # The major chooses whether to take the token of a merged minor; a merge into a national and an abandonment remove it.
   describe 'pass-through tokens (§14.5, §14.6)' do
-    # Owner decision 2026-11-20: a major takes over all tokens of a merged minor, without a choice.
     it 'passes the token of a minor merged into a major to the major' do
       major
       city = port_city
       game.place_pass_through_token!(shtc, minor, city)
       merge!
-      pass_tokens!
+      resolve_tokens!
       expect(pass_token_for(minor)).to be_empty
       expect(pass_token_for(major).size).to eq(1)
       expect(city.extra_tokens.map(&:corporation)).to eq([major])
@@ -94,7 +96,7 @@ describe 'G18OE privates of a minor that merges or is abandoned' do
       city = port_city
       game.place_pass_through_token!(shtc, minor, city)
       merge!
-      pass_tokens!
+      resolve_tokens!
       expect(game.pass_through_city?(city, major)).to be true
       expect(game.pass_through_city?(city, minor)).to be false
       # Chris' engine marks the city as tokened for the owner of a pass-through token too (Token#city.tokened_by?);
@@ -108,7 +110,7 @@ describe 'G18OE privates of a minor that merges or is abandoned' do
                  .find { |c| !game.port_hex?(c.hex) && c.tokens.compact.empty? }
       game.place_pass_through_token!(game.company_by_id('CCTC'), minor, city)
       merge!
-      pass_tokens!
+      resolve_tokens!
       expect(city.extra_tokens.map(&:corporation)).to eq([major])
     end
 

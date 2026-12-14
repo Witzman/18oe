@@ -26,7 +26,7 @@ RSpec.describe Oe::LegalActions, "train variants" do
       game.depot.remove_train(t)
     end
     game.instance_variable_set(:@first_or_complete, true)
-    enter_round!(game, game.operating_round(1))
+    operate_as!(enter_round!(game, game.operating_round(1)), buyer)
   end
   let(:target) { "3" }
   let(:cash) { 2000 }
