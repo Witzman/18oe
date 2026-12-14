@@ -19,7 +19,7 @@ describe 'G18OE a train bought from another RR keeps its type (§11.6, #518)' do
     game.fulfill_train_obligation!(buyer)
     game.fulfill_train_obligation!(seller)
     game.instance_variable_set(:@first_or_complete, true)
-    enter_round!(game, game.operating_round(1))
+    operate_as!(enter_round!(game, game.operating_round(1)), buyer)
   end
   let(:step) { round_step(round, Engine::Game::G18OE::Step::BuyTrain) }
 

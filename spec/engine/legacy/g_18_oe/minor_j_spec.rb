@@ -16,7 +16,7 @@ describe 'G18OE minor J, Grey Locomotive Works (§15.9)' do
   let(:player) { game.players.first }
   let!(:j) { start_minor!(game, 'J', player, 'SP') }
   let!(:k) { start_minor!(game, 'K', game.players[1], 'RU') }
-  let(:round) { enter_round!(game, game.operating_round(1)) }
+  let(:round) { operate_as!(enter_round!(game, game.operating_round(1)), j) }
   let(:step) { round_step(round, Engine::Game::G18OE::Step::BuyTrain) }
 
   def card(name)

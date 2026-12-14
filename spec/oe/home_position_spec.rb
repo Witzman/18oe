@@ -1,14 +1,13 @@
 # frozen_string_literal: true
 
-require_relative "../../engine/engine_helper"
-require_relative "../../engine/g_18_oe/helpers"
+require_relative "../engine/engine_helper"
+require_relative "../engine/g_18_oe/helpers"
 require "oe/legal_actions"
 
-# EXTENSION on Chris' G18OE::Step::HomeToken (rulebook 11.1.9, last paragraph: SB and MSP choose their home position in
-# the metropolis; a position that triggers the Right-of-Way green tile is not allowed while another one is). His check
-# counts tile points only; the patch adds what the RR can pay (terrain, reserved 2+2) and #pass_city_ok?, which
-# Oe::LegalActions asks for the same positions.
-describe "G18OE metropolis home position (extension)" do
+# Rulebook 11.1.9, last paragraph: SB and MSP choose their home position in the metropolis; a position that triggers
+# the Right-of-Way green tile is not allowed while another one is. Chris' HomeToken step decides; Oe::LegalActions
+# offers the same positions.
+describe "G18OE metropolis home position" do
   include G18OESpecHelpers
 
   let(:game) { new_game }
@@ -155,7 +154,7 @@ describe "G18OE metropolis home position (extension)" do
       sb = corp('SB')
       allow(game).to receive(:home_connectable?).and_return(false)
 
-      expect(game.right_of_way_home_cities(sb, hex.tile.cities, game.tile_point_budget(sb), cash: sb.cash))
+      expect(game.right_of_way_home_cities(sb, hex.tile.cities, game.tile_point_budget(sb)))
         .to eq(hex.tile.cities)
     end
 
@@ -166,7 +165,7 @@ describe "G18OE metropolis home position (extension)" do
 
       sb = game2.corporation_by_id('SB')
 
-      expect(game2.right_of_way_home_cities(sb, hex.tile.cities, game2.tile_point_budget(sb), cash: sb.cash))
+      expect(game2.right_of_way_home_cities(sb, hex.tile.cities, game2.tile_point_budget(sb)))
         .to eq(hex.tile.cities)
     end
   end

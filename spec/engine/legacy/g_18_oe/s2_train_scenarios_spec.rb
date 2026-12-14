@@ -29,7 +29,7 @@ describe 'G18OE S2 train scenarios (§8.3, §11.6.4, §5.2)' do
       game.fulfill_train_obligation!(buyer)
       fund!(game, buyer, 500 - buyer.cash)
       train
-      operating_round_for!(game, 1)
+      operate_as!(operating_round_for!(game, 1), buyer)
     end
     let(:step) { round_step(round, Engine::Game::G18OE::Step::BuyTrain) }
 

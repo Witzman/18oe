@@ -26,7 +26,7 @@ describe "G18OE level 3 trains beside reserved 2+2 trains (extension)" do
   end
 
   def buyable_names(regional)
-    step = operating_round_for!(game).steps.find { |s| s.is_a?(Engine::Game::G18OE::Step::BuyTrain) }
+    step = operate_as!(operating_round_for!(game), regional).steps.find { |s| s.is_a?(Engine::Game::G18OE::Step::BuyTrain) }
     step.buyable_trains(regional).map(&:name).uniq
   end
 

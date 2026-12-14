@@ -175,11 +175,22 @@ module Oe
       token_cities(step, entity).select do |city|
         city.tokenable?(tokener, free: free_home_token?(step, tokener), tokens: tokens, extra_slot: extra_slot) && home_region_ok?(step, tokener, city) &&
           connected_for_token?(step, entity, tokener, city) && first_round_token_ok?(step, tokener, tokens, city) &&
-          (!step.respond_to?(:pass_city_ok?) || step.pass_city_ok?(entity, city))
+          right_of_way_home_ok?(step, entity, city)
       end
     end
 
     private
+
+    # RB 11.1.9, last paragraph: Chris' HomeToken step refuses a metropolis position that needs Right-of-Way while
+    # another does not. Its check is private; asking it keeps the enumerator from offering a refused position.
+    def right_of_way_home_ok?(step, entity, city)
+      return true unless step.respond_to?(:check_right_of_way_home!, true)
+
+      step.send(:check_right_of_way_home!, Struct.new(:entity, :city).new(entity, city))
+      true
+    rescue Engine::GameError
+      false
+    end
 
     # The home token of a regional or major was paid at the float, so one deferred to a later round is free
     # (patch 0021, HomePosition#process_place_token). A minor's is priced by #home_region_ok?.

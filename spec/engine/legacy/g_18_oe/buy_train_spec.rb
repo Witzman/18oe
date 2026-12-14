@@ -11,7 +11,7 @@ describe 'G18OE buy trains (§11.6)' do
   let(:minor) { start_minor!(game, 'K', player, 'RU') }
   let(:round) do
     minor
-    enter_round!(game, game.operating_round(1))
+    operate_as!(enter_round!(game, game.operating_round(1)), minor)
   end
   let(:step) { round_step(round, Engine::Game::G18OE::Step::BuyTrain) }
 
@@ -104,7 +104,7 @@ describe 'G18OE buy trains (§11.6)' do
   it 'makes a major without trains buy one (§11.6)' do
     major = start_major!(game, 'LNWR', player)
     game.fulfill_train_obligation!(major)
-    round = enter_round!(game, game.operating_round(1))
+    round = operate_as!(enter_round!(game, game.operating_round(1)), major)
 
     expect(round_step(round, Engine::Game::G18OE::Step::BuyTrain).must_buy_train?(major)).to be(true)
   end

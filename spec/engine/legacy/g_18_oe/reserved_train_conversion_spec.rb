@@ -9,7 +9,7 @@ describe 'G18OE reserved 2+2 for a regional converted before its first OR (§11.
   let(:game) { new_game }
   let(:player) { game.players.first }
   let(:regional) { start_regional!(game, 'LNWR', player) }
-  let(:round) { enter_round!(game, game.operating_round(1)) }
+  let(:round) { operate_as!(enter_round!(game, game.operating_round(1)), regional) }
   let(:step) { round_step(round, Engine::Game::G18OE::Step::BuyTrain) }
 
   def two_plus_two

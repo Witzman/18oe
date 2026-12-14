@@ -16,7 +16,8 @@ RSpec.describe Oe::Bot::Track, "yield of upgrades" do
     g.players.each_with_index { |_p, i| start_major!(g, %w[LNWR PLM SFAI][i], g.players[i]) }
     g.corporations.select { |c| c.type == :major }.each { |major| fund!(g, major, 700) }
     g.phase.next!
-    enter_round!(g, g.operating_round(1))
+    round = enter_round!(g, g.operating_round(1))
+    operate_as!(round, round.current_entity)
     g
   end
   let(:entity) { game.round.active_step.current_entity }
