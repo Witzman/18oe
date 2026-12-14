@@ -578,7 +578,6 @@ module Engine
           setup_fast_start! if fast_start?
           setup_patronage_tiles!
           place_wcf_placeholder!
-          @pass_through_tokens = {}
           setup_minor_k!
           @minor_c_ability = corporation_by_id('C')&.abilities&.first
           @minor_g_ability = corporation_by_id('G')&.abilities&.first
@@ -640,8 +639,19 @@ module Engine
           port_hex?(hex) == pass_through_token_definitions[company.sym][:port]
         end
 
+        def pass_through_tokens(corporation)
+          return [] unless corporation.respond_to?(:tokens)
+
+          corporation.tokens.select { |token| token.type == :pass_through }
+        end
+
+        def pass_through_company(token)
+          sym, = pass_through_token_definitions.find { |_sym, definition| definition[:logo] == token.logo }
+          company_by_id(sym)
+        end
+
         def pass_through_cities(corporation)
-          @pass_through_tokens.values.filter_map { |token| token.city if token.corporation == corporation }
+          pass_through_tokens(corporation).map(&:city)
         end
 
         def pass_through_city?(city, corporation)
@@ -651,8 +661,8 @@ module Engine
         def port_token_city?(city, corporation)
           return false unless city_tokened_by?(city, corporation)
 
-          @pass_through_tokens.none? do |company, token|
-            token.city == city && token.corporation == corporation && !pass_through_token_definitions[company.sym][:port]
+          pass_through_tokens(corporation).none? do |token|
+            token.city == city && !pass_through_token_definitions[pass_through_company(token).sym][:port]
           end
         end
 
@@ -709,31 +719,47 @@ module Engine
             type: :pass_through,
           )
           city.exchange_token(token, extra_slot: true)
-          @pass_through_tokens[company] = token
+          corporation.tokens << token
           hex = city.hex
           @log << "#{corporation.name} (#{company.sym}) places the #{company.name} token on "\
                   "#{hex.name} (#{hex.location_name})"
           clear_graph_for_entity(corporation)
         end
 
-        # RB 14.5, 14.6: the pass-through token of a minor goes to the major it merges into. An abandoned minor (also by a
-        # merge into a national) loses it through #remove_corporation_pass_through_tokens!.
-        def transfer_pass_through_tokens!(minor, major)
-          @pass_through_tokens.select { |_company, token| token.corporation == minor }.each do |company, token|
-            city = token.city
-            token.remove!
-            place_pass_through_token!(company, major, city)
-          end
+        def take_pass_through_token!(corporation, token)
+          minor = token.corporation
+          minor.tokens.delete(token)
+          token.corporation = corporation
+          corporation.tokens << token
           clear_graph
+          hex = token.city.hex
+          @log << "#{corporation.name} takes the #{pass_through_company(token).name} token on "\
+                  "#{hex.name} (#{hex.location_name}) from #{minor.name}"
         end
 
-        def pass_through_token_lines(corporation)
-          @pass_through_tokens.filter_map do |company, token|
-            next unless token.corporation == corporation
+        def return_station_token!(corporation, station_token)
+          city = station_token.city
+          hex = city.hex
+          wcf_position = city == lille_city && wcf_position_token?(corporation)
+          station_token.remove!
+          return_token_to_charter!(corporation, station_token)
+          reopen_wcf_position! if wcf_position
+          clear_graph
+          @log << "#{corporation.name} returns its token on #{hex.name} (#{hex.location_name}) to its charter"
+        end
 
-            hex = token.city.hex
-            ["#{company.name} token: #{hex.name} (#{hex.location_name})"]
-          end
+        def reopen_wcf_position!
+          place_wcf_placeholder!
+          @log << "-- Event: Lille's White Cliffs Ferry position is open again --"
+        end
+
+        def remove_token_from_play!(token)
+          return token.remove! unless token.type == :pass_through
+
+          hex = token.city.hex
+          @log << "The #{pass_through_company(token).name} token on #{hex.name} (#{hex.location_name}) "\
+                  'is removed from the game'
+          token.destroy!
         end
 
         def setup_fast_start!
@@ -1059,38 +1085,37 @@ module Engine
           !aggressive_game? && !phase.tiles.include?(:green) && !entity.operated? && points.positive?
         end
 
-        # With `cash` the search also counts the terrain cost of the lays and rejects a route whose lays the RR cannot pay
-        # or that would leave it unable to buy its reserved 2+2 (RB 11.1.9 "without causing a first turn bankruptcy").
-        def home_connectable?(entity, points, laid: {}, home: entity.tokens.first&.city, cash: nil)
+        def home_connectable?(entity, points, laid: {}, home: entity.tokens.first&.city)
           return false unless home
 
-          cheapest = {}
-          queue = home.exits.map { |exit| [home.hex, exit, 0, 0] } +
-                  affordable_money_exits(entity, affordable_yellow_lay_exits(entity, home.hex, home.tile, 0, points), 0, cash)
-          until queue.empty?
-            hex, exit, cost, money = queue.shift
-            next if cheapest[[hex.id, exit]]&.any? { |c, m| c <= cost && m <= money }
+          reached = {}
+          unexplored_ends = home.exits.map { |exit| [home.hex, exit, 0, 0] } +
+                            affordable_yellow_lay_exits(entity, home.hex, home.tile, 0, points, 0)
+          until unexplored_ends.empty?
+            hex, exit, points_spent, tile_lay_cost = unexplored_ends.shift
+            seen = (reached[[hex.id, exit]] ||= [])
+            next if seen.any? { |seen_points, seen_cost| seen_points <= points_spent && seen_cost <= tile_lay_cost }
 
-            (cheapest[[hex.id, exit]] ||= []) << [cost, money]
+            seen << [points_spent, tile_lay_cost]
             land_or_ferry_neighbors(hex, exit).each do |neighbor, edge|
               tile = laid[neighbor] || neighbor.tile
               paths = tile.paths.select { |path| path.exits.include?(edge) }.flat_map { |path| path.junction&.paths || [path] }
               return true if paths.any? { |path| path.nodes.any? { |node| node != home } }
 
-              lay_exits = affordable_money_exits(entity, affordable_yellow_lay_exits(entity, neighbor, tile, cost, points),
-                                                 money, cash)
+              lay_exits = affordable_yellow_lay_exits(entity, neighbor, tile, points_spent, points, tile_lay_cost)
               return true if !lay_exits.empty? && !tile.city_towns.empty?
 
-              queue.concat(paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, cost, money] }, lay_exits)
+              track_ends = paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, points_spent, tile_lay_cost] }
+              unexplored_ends.concat(track_ends, lay_exits)
             end
           end
           false
         end
 
-        def right_of_way_home_cities(corporation, cities, points, cash: nil)
+        def right_of_way_home_cities(corporation, cities, points)
           return cities unless right_of_way_open?(corporation, points)
 
-          connecting = cities.select { |city| home_connectable?(corporation, points, home: city, cash: cash) }
+          connecting = cities.select { |city| home_connectable?(corporation, points, home: city) }
           connecting.empty? ? cities : connecting
         end
 
@@ -1145,15 +1170,21 @@ module Engine
           major_phase?
         end
 
+        def liquidity(player, emergency: false)
+          return player.cash if emergency
+
+          super
+        end
+
         def train_obligation_active?
           phase.status.include?('train_obligation')
         end
 
-        def upgrade_cost(tile, hex, entity, spender)
+        def upgrade_cost(tile, hex, entity, spender, log: true)
           return 0 if national?(entity) || hex.assigned?(self.class::BRANDT_TOKEN)
 
           base_cost = tile.upgrades.sum(&:cost)
-          return super if base_cost.zero?
+          return super(tile, hex, entity, spender) if base_cost.zero?
 
           zone_match = track_rights_zones(entity).any? do |zone|
             self.class::ZONE_DISCOUNT_ZONES.include?(zone) &&
@@ -1161,7 +1192,7 @@ module Engine
           end
 
           terrain_minor = terrain_discount_minor(entity, tile)
-          return super if !zone_match && !terrain_minor
+          return super(tile, hex, entity, spender) if !zone_match && !terrain_minor
 
           multiplier = if zone_match
                          1 - (terrain_minor ? self.class::ZONE_TERRAIN_DISCOUNT_RATE : self.class::ZONE_DISCOUNT_RATE)
@@ -1170,7 +1201,7 @@ module Engine
                        end
           cost = (base_cost * multiplier).floor
           discount = base_cost - cost
-          if discount.positive?
+          if log && discount.positive?
             pct = (100 - (multiplier * 100)).to_i
             source = [zone_match ? 'zone' : nil, terrain_minor&.name].compact.join('+')
             label = "#{pct}% #{source}"
@@ -1221,7 +1252,7 @@ module Engine
 
         def merge_connected?(minor, major)
           nodes = merge_graph.connected_nodes(major)
-          minor.placed_tokens.any? { |token| nodes.key?(token.city) }
+          minor.placed_tokens.any? { |token| token.type != :pass_through && nodes.key?(token.city) }
         end
 
         def merge_share(major, minor_owner = nil)
@@ -1255,8 +1286,7 @@ module Engine
         def abandon_minor!(minor)
           @log << "#{minor.name} is abandoned"
           minor.trains.reject { |train| pullman?(train) }.each { |train| @depot.reclaim_train(train) }
-          minor.placed_tokens.each(&:remove!)
-          remove_corporation_pass_through_tokens!(minor)
+          minor.placed_tokens.each { |token| remove_token_from_play!(token) }
           return_minor_d_token!(minor)
           minor.spend(minor.cash, @bank) if minor.cash.positive?
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, minor.ipo_owner, allow_president_change: false)
@@ -1388,13 +1418,6 @@ module Engine
 
         def trainless?(corporation)
           corporation.trains.all? { |train| extra_train?(train) }
-        end
-
-        def forced_train_price(corporation)
-          train = @depot.min_depot_train
-          return unless train
-
-          train.min_price(ability: abilities(corporation, :train_discount))
         end
 
         def route_trains(entity)
@@ -1642,7 +1665,6 @@ module Engine
           lines << ["National (#{entity_track_rights_zone(corporation)})"] if national?(corporation)
           lines << ['Orient Express marker'] if orient_express_marker?(corporation)
           port_authorities(corporation).each { |sea| lines << [port_authority_name(sea)] }
-          lines.concat(pass_through_token_lines(corporation))
           insolvent_line = insolvency_status_line(corporation)
           lines << insolvent_line if insolvent_line
           lines unless lines.empty?
@@ -2547,33 +2569,23 @@ module Engine
           sea_zone_distance(port_sea_zone(*from_port), port_sea_zone(*to_port))
         end
 
+        def token_string(corporation)
+          "#{count_available_tokens(corporation)}/#{corporation.tokens.count { |token| token.type != :pass_through }}"
+        end
+
         private
 
-        # The lay exits with the money of the lay added; without `cash` no money is counted.
-        def affordable_money_exits(entity, lay_exits, money, cash)
-          lay_exits.filter_map do |hex, exit, cost|
-            total = money + (cash ? hex.tile.upgrades.sum(&:cost) : 0)
-            next if cash && (total > cash || !reserved_train_covered?(entity, total))
-
-            [hex, exit, cost, total]
-          end
-        end
-
-        # Game#check_reserved_train_funds! as a question: does spending `cost` leave the reserved 2+2 payable (RB 11.6.5)?
-        def reserved_train_covered?(entity, cost)
-          return true if !cost.positive? || !reserved_train_due?(entity)
-
-          entity.cash + entity.owner.cash - cost >= reserved_train_price.to_i
-        end
-
-        def affordable_yellow_lay_exits(entity, hex, tile, cost, points)
+        def affordable_yellow_lay_exits(entity, hex, tile, points_spent, points, tile_lay_cost)
           return [] if tile.color != :white || !hex_within_national_region?(entity, hex)
 
-          cost += tile_point_cost(entity, old_tile: tile)
-          return [] if cost > points
+          points_spent += tile_point_cost(entity, old_tile: tile)
+          return [] if points_spent > points
+
+          tile_lay_cost += upgrade_cost(tile, hex, entity, entity, log: false)
+          return [] unless can_spend_without_first_round_insolvency?(entity, tile_lay_cost)
           return [] unless tiles.any? { |yellow| yellow.color == :yellow && upgrades_to?(tile, yellow) }
 
-          (0..5).map { |exit| [hex, exit, cost] }
+          (0..5).map { |exit| [hex, exit, points_spent, tile_lay_cost] }
         end
 
         def location_hexes(names)

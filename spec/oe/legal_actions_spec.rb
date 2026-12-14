@@ -497,7 +497,7 @@ RSpec.describe Oe::LegalActions, "train from another railroad" do
     game.depot.upcoming.select { |t| t.name == "2+2" }.each { |t| game.depot.remove_train(t) }
     game.instance_variable_set(:@first_or_complete, true)
     game.buy_train(seller, train, :free)
-    enter_round!(game, game.operating_round(1))
+    operate_as!(enter_round!(game, game.operating_round(1)), buyer)
   end
 
   def prices(legal)

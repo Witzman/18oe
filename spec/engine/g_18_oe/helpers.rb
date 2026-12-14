@@ -91,6 +91,12 @@ module G18OESpecHelpers
     round
   end
 
+  # Depot#min_depot_train asks for the operating RR.
+  def operate_as!(round, entity)
+    round.instance_variable_set(:@current_operator, entity)
+    round
+  end
+
   def stock_round!(game, turn: 2)
     game.instance_variable_set(:@turn, turn)
     enter_round!(game, game.stock_round)

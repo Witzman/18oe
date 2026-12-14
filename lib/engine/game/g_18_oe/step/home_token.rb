@@ -28,24 +28,16 @@ module Engine
             @game.fulfill_patronage!(action.entity, hex, lowest: true)
           end
 
-          # Whether `city` may take the home station: no position of its hex connects without Right-of-Way while it does
-          # not. Asked as well by whoever lists the legal positions.
-          def pass_city_ok?(entity, city)
-            corporation = token.corporation
-            cities = city.hex.tile.cities
-            return true unless available_hex(entity, city.hex)
-            return true if token != corporation.tokens.first || cities.size < 2
-
-            @game.right_of_way_home_cities(corporation, cities, right_of_way_points(corporation), cash: corporation.cash)
-                 .include?(city)
-          end
-
           private
 
           def check_right_of_way_home!(action)
-            return if pass_city_ok?(action.entity, action.city)
+            corporation = token.corporation
+            cities = action.city.hex.tile.cities
+            return unless available_hex(action.entity, action.city.hex)
+            return if token != corporation.tokens.first || cities.size < 2
+            return if @game.right_of_way_home_cities(corporation, cities, right_of_way_points(corporation)).include?(action.city)
 
-            raise GameError, "#{token.corporation.name} must choose a home station that connects without Right-of-Way"
+            raise GameError, "#{corporation.name} must choose a home station that connects without Right-of-Way"
           end
 
           def right_of_way_points(corporation)
