@@ -50,7 +50,9 @@ module Oe
       when Engine::Action::Merge
         action.corporation.owner != game.round.merge_target&.owner
       when Engine::Action::Choose
-        major = !action.target && game.corporation_by_id(action.choice)
+        # Only the rounds that offer mergers know about them; elsewhere a major's id is another choice (the national
+        # conversion in an operating round, #649).
+        major = game.round.respond_to?(:merged_majors) && !action.target && game.corporation_by_id(action.choice)
         return false unless major && %i[major national].include?(major.type)
 
         game.merge_minors(action.entity, major).none? { |minor| minor.owner == major.owner }
