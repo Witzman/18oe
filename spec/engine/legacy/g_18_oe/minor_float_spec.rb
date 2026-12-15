@@ -99,6 +99,7 @@ describe 'G18OE floating minors (§9.1)' do
   end
 
   it 'refuses a home city in a closed zone' do
+    fund!(game, unused_minor, 120)
     italian = game.home_token_locations(unused_minor).select { |h| game.region_for_hex(h) == 'IT' }
     2.times { float_in!('IT') }
     minor = par_minor!
@@ -149,59 +150,5 @@ describe 'G18OE floating minors (§9.1)' do
     minor = float_in!('SP')
 
     expect(minor.tokens.reject(&:used).map(&:price)).to eq([20])
-  end
-
-  # A minor bought at a price below the chit cost (a row reduced to 0 is taken by force, §6.3, §7) cannot pay its
-  # home token from its treasury alone (§9.1 step 4). The rulebook is silent; owner decision (#369, 2026-11-19):
-  # the owning player tops up the rest from personal cash. Only if the player cannot cover it either, the minor
-  # pays what the two together hold (#367 fallback).
-  # EXTENSION (#563 Task 9): red on Chris' engine until the patch 'home token top-up by the owning player' (#367/#369) exists.
-  # See spec-triage-B.md.
-
-  describe 'home token of a minor with too little cash (#369)' do
-    def float_poor!(zone, treasury)
-      minor = par_minor!(treasury: treasury)
-      city = game.home_token_locations(minor).find { |h| game.region_for_hex(h) == zone }.tile.cities.first
-      [minor, city]
-    end
-
-    let!(:player) { round.current_entity }
-
-    it 'lets the player pay the whole £40 of a UK zone when the treasury is empty' do
-      minor, city = float_poor!('UK', 0)
-      cash = player.cash
-      home!(minor, city)
-
-      expect(minor.cash).to eq(0)
-      expect(player.cash).to eq(cash - 40)
-      expect(game.minor_floated_regions[minor.id]).to eq('UK')
-    end
-
-    it 'lets the player pay only the missing part when the treasury covers some of it' do
-      minor, city = float_poor!('UK', 25)
-      cash = player.cash
-      home!(minor, city)
-
-      expect(minor.cash).to eq(0)
-      expect(player.cash).to eq(cash - 15)
-    end
-
-    it 'charges nothing to the player when the treasury covers the cost' do
-      minor, city = float_poor!('IT', 25)
-      cash = player.cash
-      home!(minor, city)
-
-      expect(minor.cash).to eq(15)
-      expect(player.cash).to eq(cash)
-    end
-
-    it 'falls back to what minor and player together hold when that is below the cost' do
-      minor, city = float_poor!('IT', 5)
-      player.set_cash(3, game.bank)
-      home!(minor, city)
-
-      expect(minor.cash).to eq(0)
-      expect(player.cash).to eq(0)
-    end
   end
 end

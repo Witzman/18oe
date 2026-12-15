@@ -1,2 +1,2 @@
-tobymao/18xx @ 4a992ae9293610c49d31742fb63e4e783d62681b: spec/lib/engine/game/g_18_oe and g_18_oe_uk_fr, copied byte for byte into lib/ here.
+tobymao/18xx @ 27766802d4766b12d4f2b1080d010ad24167d44a: spec/lib/engine/game/g_18_oe and g_18_oe_uk_fr, copied byte for byte into lib/ here.
 spec_helper.rb is ours (shim).
