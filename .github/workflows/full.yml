@@ -114,6 +114,7 @@ jobs:
       - name: fixture catalog and invariants, live
         env:
           OE_CATALOG: live
+          OE_BOT_FAST: "1"
         run: |
           start=$(date +%s)
           rc=0
