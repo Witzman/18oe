@@ -172,7 +172,7 @@ module Oe
     # --- map ---------------------------------------------------------------------------
 
     check(:tokens_consistent, '2.6 Tokens, 11.3 Tokens',
-          'no token on the map twice, every used token is on a city that holds it, no city above its slots') do |g|
+          'no token on the map twice, every used token is on a city that holds it (a pass-through token in the extra slot, 11.3), no city above its slots') do |g|
       out = []
       seen = {}
       g.hexes.each do |hex|
@@ -180,7 +180,7 @@ module Oe
           placed = city.tokens.compact
           out << "#{hex.id}: #{placed.size} tokens in #{city.slots} slots" if placed.size > city.slots
           out << "#{hex.id}: a company twice in one city" if placed.map(&:corporation).uniq.size != placed.size
-          placed.each do |tok|
+          (placed + city.extra_tokens).each do |tok|
             out << "token of #{tok.corporation&.name} on the map twice (#{hex.id})" if seen[tok.object_id]
             seen[tok.object_id] = true
           end
