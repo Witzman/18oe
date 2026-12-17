@@ -164,7 +164,7 @@ module Oe
         next unless corp.floated? && !corp.closed?
 
         limit = g.train_limit(corp)
-        count = corp.trains.count { |t| !t.rusted }
+        count = corp.trains.count { |t| !t.rusted && !g.pullman?(t) }
         "#{corp.name} owns #{count} trains, limit #{limit}" if count > limit
       end
     end
