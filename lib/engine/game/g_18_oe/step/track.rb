@@ -79,7 +79,7 @@ module Engine
             return if @game.track_token_placeable?(entity)
             return unless brandt_removal_choices(entity).empty?
 
-            hexes = @game.graph_for_entity(entity).connected_hexes(entity).keys
+            hexes = @game.graph_for_entity(entity).connected_hexes(entity).keys.compact
             return if hexes.any? { |hex| available_hex(entity, hex) }
 
             [Engine::Action::Pass.new(entity)]
