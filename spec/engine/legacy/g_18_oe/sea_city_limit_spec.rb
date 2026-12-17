@@ -101,7 +101,7 @@ describe 'G18OE ferry distance on the city limit (§11.3.3, §11.3.7)' do
       city_row = ->(rows) { rows.find { |row| row['nodes'].include?('city') } }
 
       expect(city_row.call(game.route_train_distance(route, four_d))['visit'])
-        .to eq(city_row.call(game.train_distance(four_d))['visit'] - game.sea_distance(route))
+        .to eq(city_row.call(four_d.distance)['visit'] - game.sea_distance(route))
       expect(game.sea_distance(route)).to eq(1)
     end
   end

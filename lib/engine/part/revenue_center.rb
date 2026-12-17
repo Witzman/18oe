@@ -11,6 +11,7 @@ module Engine
       PHASES = %i[yellow green brown gray diesel].freeze
 
       def initialize(revenue, **opts)
+        super()
         @revenue = parse_revenue(revenue, opts[:format])
         @groups = (opts[:groups] || '').split('|')
         @hide = opts[:hide]
@@ -70,7 +71,7 @@ module Engine
       end
 
       def route_base_revenue(phase, train)
-        return (@revenue[:diesel]) if train.name.upcase == 'D' && @revenue[:diesel]
+        return @revenue[:diesel] if train.name.upcase == 'D' && @revenue[:diesel]
 
         # use the latest phase with revenue
         tiles = phase.tiles
