@@ -106,9 +106,13 @@ module Oe
 
     # ---- auction ----------------------------------------------------------
 
+    # #657: a bid above the company's face value is not made while passing is possible. Without the cap every seat
+    # raised a different lot by the minimum again and again (4 players: over 1500 bids in the first auction).
     def pick_bid(bids, by_class)
-      cheapest = bids.min_by { |bid| [bid.price, bid.company.value] }
-      cheapest
+      worth = bids.select { |bid| bid.price <= bid.company.value }
+      return worth.min_by { |bid| [bid.price, bid.company.value] } unless worth.empty?
+
+      bids.min_by { |bid| [bid.price, bid.company.value] } unless by_class['Pass']
     end
 
     # ---- par --------------------------------------------------------------

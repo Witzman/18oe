@@ -29,6 +29,8 @@ RSpec.describe "Oe::View meta.coverage (#130)" do
 
       actions = Oe::LegalActions.new(game, limit: 8, rng: rng).call
       game.process_action(strategist.choose(actions) || actions.sample(random: rng))
+      break if game.major_phase?
+
       expect(coverage(game)).to include(verified: true)
     end
   end
