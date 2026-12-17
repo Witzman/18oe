@@ -175,6 +175,13 @@ RSpec.describe Oe::Invariants do
       expect(violations(g, :train_limit).map(&:message).join).to include(corp.name)
     end
 
+    it "train_limit: a Pullman does not count against the limit" do
+      g, corp = operating_state
+      with_trains!(g, corp, *(["3"] * (g.train_limit(corp) - corp.trains.size)), "P")
+      expect(corp.trains.any? { |t| g.pullman?(t) }).to be(true)
+      expect(violations(g, :train_limit)).to be_empty
+    end
+
     it "train_limit: a pending discard step may exceed it" do
       g = new_game
       at_phase!(g, "3")
