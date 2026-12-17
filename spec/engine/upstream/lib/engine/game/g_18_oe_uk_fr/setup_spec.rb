@@ -84,6 +84,12 @@ describe 'G18OE UK-France scenario (PB 6.1, 6.1.5)' do
     expect(three_players.reserved_shares?).to be(true)
   end
 
+  it 'shows only the UK and France rows in the track rights zone table' do
+    rows = game.map_legend('#000000').drop(2)
+
+    expect(rows.map { |row| row.first[:text] }).to eq(['United Kingdom (UK)', 'France, Belgium (FR)'])
+  end
+
   it 'holds £18,000 between the bank and the players' do
     expect(game.bank.cash + game.players.sum(&:cash)).to eq(18_000)
   end
@@ -136,13 +142,13 @@ describe 'G18OE UK-France scenario (PB 6.1, 6.1.5)' do
 
   it 'deals ten level 2, seven level 3, three each of levels 4 and 5, two level 6, four level 7 and three level 8 trains' do
     expect(game.depot.upcoming.map(&:name).tally)
-      .to eq('2+2' => 10, '3' => 7, '4' => 3, '5' => 3, '6' => 2, '7+7' => 4, '8+8' => 3, 'Pullman' => 3)
+      .to eq('2+2' => 10, '3' => 7, '4' => 3, '5' => 3, '6' => 2, '7+7' => 4, '8+8' => 3, 'P' => 3)
   end
 
   it 'gives each train card its variants' do
     expect(cards.transform_values { |train| train.variants.keys })
       .to eq('2+2' => ['2+2'], '3' => %w[3 3+3], '4' => %w[4 4+4], '5' => %w[5 5+5], '6' => %w[6 6+6],
-             '7+7' => %w[7+7 4D], '8+8' => %w[8+8 5D], 'Pullman' => ['Pullman'])
+             '7+7' => %w[7+7 4D], '8+8' => %w[8+8 5D], 'P' => ['P'])
   end
 
   it 'rusts level 3 trains on 6 and level 4 trains on 8+8' do

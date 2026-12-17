@@ -17,7 +17,7 @@ module EngineUpstreamWatch
   # Paths of upstream that can end up in lib/engine; foreign titles are filtered per file (as engine/sync.rb does:
   # git pathspec excludes cannot be re-included).
   PATHSPEC = %w[lib/engine.rb lib/engine].freeze
-  KEEP_TITLES = %w[g_18_oe g_18_oe_uk_fr].freeze
+  KEEP_TITLE = /\Ag_18_oe(?:_[a-z_]+)?\z/
 
   module_function
 
@@ -47,7 +47,7 @@ module EngineUpstreamWatch
 
   def foreign?(path)
     m = path.match(%r{\Alib/engine/game/(g_[^/]+?)(?:\.rb)?(?:/|\z)})
-    m && !KEEP_TITLES.include?(m[1])
+    m && !m[1].match?(KEEP_TITLE)
   end
 
   # git log --format=@%h %s --name-only output -> ["sha subject", ...] of commits touching a file we take over.

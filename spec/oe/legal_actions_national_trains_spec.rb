@@ -69,7 +69,7 @@ RSpec.describe Oe::LegalActions, "national trains (§11.6.6)" do
     action = legal.find { |a| a.is_a?(Engine::Action::BuyTrain) && a.exchange.nil? && a.variant.to_s == "3+3" }
     game.process_action(action)
     expect(game.exception).to be_nil
-    expect(lnwr.trains.map(&:name)).to contain_exactly("2+2", "3+3")
+    expect(lnwr.trains.map(&:name)).to contain_exactly("2+2", "3+3", "P")
   end
 
   it "lets the strategy claim first and never take a train of its own major" do

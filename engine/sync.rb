@@ -10,7 +10,7 @@ require "open3"
 require "tmpdir"
 
 module EngineSync
-  KEEP_TITLES = %w[g_18_oe g_18_oe_uk_fr].freeze
+  KEEP_TITLE = /\Ag_18_oe(?:_[a-z_]+)?\z/
   UPSTREAM_URL = "https://github.com/tobymao/18xx.git"
   Error = Class.new(StandardError)
 
@@ -54,7 +54,7 @@ module EngineSync
 
   def foreign_title?(rel)
     m = rel.match(%r{\Alib/engine/game/(g_[^/]+?)(?:\.rb)?(?:/|\z)})
-    m && !KEEP_TITLES.include?(m[1])
+    m && !m[1].match?(KEEP_TITLE)
   end
 
   def fetch_upstream(sha, upstream, tmp)

@@ -18,11 +18,11 @@ index 6cca655..c114009 100644
 @@ -48,6 +52,10 @@ module Engine
  
              super
-             @game.remove_wcf_placeholder! if action.entity.id == 'WCF'
+             @game.remove_private!(action.entity) if action.entity.company? && action.entity.closed?
 +            return unless wien
 +
 +            @log << "#{wien.name} pays for the #{action.entity.name} token"
-+            wien.close!
++            @game.remove_private!(wien)
            ensure
              action.token.price = charter_price if charter_price
            end
