@@ -895,12 +895,39 @@ module Oe
         return memo.last if memo&.first == key
 
         router = RouteSearch.new(@game)
-        routes = router.pick(combined_first(router.train_routes(@entity)))
+        routes = (reuse(router) if RouteSearch.fast?) || router.pick(combined_first(router.train_routes(@entity)))
+        remember(routes) if RouteSearch.fast?
         @game.instance_variable_set(:@oe_route_pick, [key, routes])
         routes
       end
 
       private
+
+      # Fast mode (#657): the routes this corporation ran last are run again while its trains are the same and they
+      # still earn something; a new or lost train, or a route the engine no longer accepts, searches afresh.
+      def reuse(router)
+        last = (@game.instance_variable_get(:@oe_route_last) || {})[@entity.id]
+        return unless last && last.first == train_ids
+
+        routes = Engine::Action::RunRoutes.h_to_args({ 'routes' => last.last }, @game)[:routes]
+        router.settle(routes)
+        routes if router.real_revenue(routes).positive?
+      rescue Engine::GameError
+        nil
+      end
+
+      def remember(routes)
+        return if routes.empty?
+
+        stored = Engine::Action::RunRoutes.new(@entity, routes: routes).args_to_h['routes']
+        stored = stored.map { |route| route.reject { |name, _| %w[revenue revenue_str].include?(name) } }
+        last = @game.instance_variable_get(:@oe_route_last) || {}
+        @game.instance_variable_set(:@oe_route_last, last.merge(@entity.id => [train_ids, stored]))
+      end
+
+      def train_ids
+        @game.route_trains(@entity).map(&:id).sort
+      end
 
       # A train combined for the Orient Express (#136) may run only an Orient
       # Express route and its components do not run otherwise, so it picks
