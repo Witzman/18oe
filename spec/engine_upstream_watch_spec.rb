@@ -32,7 +32,7 @@ RSpec.describe EngineUpstreamWatch do
   end
 
   describe ".relevant" do
-    it "keeps commits touching core or 18OE, drops commits touching only other titles" do
+    it "keeps commits touching core or any 18OE title, drops commits touching only other titles" do
       out = <<~LOG
         @aaa1111 foreign only
         lib/engine/game/g_1830/game.rb
@@ -48,7 +48,7 @@ RSpec.describe EngineUpstreamWatch do
         @ddd4444 other 18oe-like title
         lib/engine/game/g_18_oe_x/game.rb
       LOG
-      expect(described_class.relevant(out)).to eq(["bbb2222 18oe", "ccc3333 core and foreign"])
+      expect(described_class.relevant(out)).to eq(["bbb2222 18oe", "ccc3333 core and foreign", "ddd4444 other 18oe-like title"])
     end
   end
 end
