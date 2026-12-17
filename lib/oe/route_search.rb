@@ -11,6 +11,15 @@ module Oe
     # depend on how fast the machine is. About 80 microseconds per callback, so a cut search takes about 30 s at most; the walks measured so far need up to 120_000.
     WALK_LIMIT = 400_000
 
+    # Fast mode for bot games (#657, OE_BOT_FAST=1): a bot game wants many situations quickly, not the best route. The
+    # walk is cut much earlier, and RoutePicker reuses a corporation's last routes while its trains stay the same.
+    FAST_WALK_LIMIT = 40_000
+    FAST_PATH_TIMEOUT = 3
+
+    def self.fast?
+      ENV['OE_BOT_FAST'] == '1'
+    end
+
     def initialize(game, flash = nil)
       @game = game
       @flash = flash
@@ -77,7 +86,8 @@ module Oe
     # Chris' graph walk hands the sea crossings as chains, so 18OE needs no extra pass). Returns
     # [train_routes, timed_out] like AutoRouter#path. Only its combiner is Opal-only, hence `pick` above.
     def path(trains, corporation, **opts)
-      opts = { walk_limit: WALK_LIMIT }.merge(opts.slice(:routes, :route_limit, :walk_limit))
+      limits = self.class.fast? ? { walk_limit: FAST_WALK_LIMIT, path_timeout: FAST_PATH_TIMEOUT } : { walk_limit: WALK_LIMIT }
+      opts = limits.merge(opts.slice(:routes, :route_limit, :walk_limit))
       Engine::AutoRouter.new(@game, @flash).path(trains, corporation, **opts)
     end
   end
