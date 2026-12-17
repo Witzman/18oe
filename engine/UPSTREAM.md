@@ -57,6 +57,23 @@ left as they were.
 All other files are byte-identical to upstream at the commit above. Reason for
 all five: the `require_all` gem is not a dependency of this project.
 
+## Patches in `engine/patches/` (stand 2026-12-17, pin 389f41a7b)
+
+None of them is in upstream master yet. Two groups:
+
+- **Rule, goes upstream:** `0005-wien-pays-wcf-token`, as the Fork PR that is upstream PR 13385. It is dropped when Chris merges it (raise the pin, delete the patch).
+- **Bots only, never upstream** (the 18xx engine has no bots; owner decision 2026-12-17). They exist because our bot and
+  playtest games hit hangs or non-reproducible results, not because of a rule:
+  - `0011-game-over-player-ids`: the game-over log looks the player up with `id.to_i`; our player ids are not numeric
+    (18xx.games ids are), so the log would name nil. Only our id format.
+  - `0019-auto-router-walk-limit`: `AutoRouter#path` takes `walk_limit`, a callback count instead of the wall clock
+    `path_timeout`, so routes found do not depend on machine speed. Only `lib/oe/route_search.rb` passes it.
+  - `0024-sea-connectivity-queue`, `0025-sea-shortest-queue`: priority queue in `SeaConnectivity` (the track
+    enumeration of the bots probes over 200 tile lays per action, 11 s down to 0.55 s). A human lays one tile.
+
+A bots-only patch is dropped when the bot layer no longer needs it, or kept for as long as it does. Not checked: whether
+the queue patches would be noticeable for a human in the browser.
+
 ## License
 
 The upstream `LICENSE` file, verbatim:
