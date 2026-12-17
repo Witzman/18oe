@@ -224,6 +224,16 @@ RSpec.describe Oe::Invariants do
       expect(violations(g, :tokens_consistent).map(&:message).join).to match(/twice/)
     end
 
+    it "tokens_consistent: a pass-through token sits in the extra slot of a city and is on the map" do
+      g, = operating_state
+      company = g.companies.find { |c| g.pass_through_token_company?(c) }
+      corporation = g.corporations.find(&:floated?)
+      city = g.hexes.flat_map { |h| h.tile.cities }.find { |c| g.pass_through_hex?(company, c.hex) }
+      g.place_pass_through_token!(company, corporation, city)
+      expect(city.extra_tokens).not_to be_empty
+      expect(violations(g, :tokens_consistent)).to be_empty
+    end
+
     it "tiles_consistent: one tile on two hexes" do
       g, = operating_state
       laid = lay_tile!(g, plain_hex(g), "8").hex
