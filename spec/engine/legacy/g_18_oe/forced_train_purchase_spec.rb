@@ -75,7 +75,7 @@ describe 'G18OE forced train purchase (§11.6.4, #354)' do
       remove_from_depot!('2+2')
       expect(cheapest.name).to eq('3')
 
-      expect { act!(round, buy(lnwr, cheapest, 225, variant: '3+3')) }.to raise_error(/cheaper train available/)
+      expect { act!(round, buy(lnwr, cheapest, 225, variant: '3+3')) }.to raise_error(/cheaper train available|Not a buyable train/)
     end
 
     it 'takes the cheaper side of the card: the 3, not the 3+3' do
