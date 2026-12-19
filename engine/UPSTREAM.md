@@ -57,11 +57,12 @@ left as they were.
 All other files are byte-identical to upstream at the commit above. Reason for
 all five: the `require_all` gem is not a dependency of this project.
 
-## Patches in `engine/patches/` (stand 2026-12-17, pin 389f41a7b)
+## Patches in `engine/patches/` (stand 2026-12-19, pin 388971054)
 
-None of them is in upstream master yet. Two groups:
+None of them is in upstream master. `0005-wien-pays-wcf-token` was replaced by upstream dd0b77150 (WS is the acting
+entity on the ferry placeholder) and `0026-track-auto-actions-nil-hex` by upstream aab7be04f (`Graph` no longer stores
+a missing neighbour), both dropped with this pin.
 
-- **Rule, goes upstream:** `0005-wien-pays-wcf-token`, as the Fork PR that is upstream PR 13385. It is dropped when Chris merges it (raise the pin, delete the patch).
 - **Bots only, never upstream** (the 18xx engine has no bots; owner decision 2026-12-17). They exist because our bot and
   playtest games hit hangs or non-reproducible results, not because of a rule:
   - `0011-game-over-player-ids`: the game-over log looks the player up with `id.to_i`; our player ids are not numeric

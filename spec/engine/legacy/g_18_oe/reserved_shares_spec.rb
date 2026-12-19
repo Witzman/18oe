@@ -116,7 +116,7 @@ describe 'G18OE reserved shares (§8.4)' do
     expect(step.can_buy?(game.players[2], reserved.to_bundle)).to be(false)
     expect do
       act!(round, Engine::Action::BuyShares.new(game.players[2], shares: reserved, percent: reserved.percent))
-    end.to raise_error(Engine::GameError, /Cannot buy/)
+    end.to raise_error(Engine::GameError, /Cannot buy|cannot process action buy_shares/)
   end
 
   it 'lets another player buy the first secondary share' do
