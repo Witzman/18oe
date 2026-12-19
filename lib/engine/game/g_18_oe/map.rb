@@ -203,7 +203,7 @@ module Engine
             {
               'count' => 1,
               'color' => 'brown',
-              'code' => 'city=revenue:80,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
+              'code' => 'city=revenue:90,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
                         'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=B',
             },
           'OE28' =>
@@ -281,7 +281,7 @@ module Engine
               'count' => 1,
               'color' => 'gray',
               'code' => 'city=revenue:100,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
-                        'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=B',
+                        'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=C',
             },
           'OE40' =>
             {
@@ -621,7 +621,8 @@ module Engine
           'Napoli' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'N' },
           'München' => {
             color: :yellow,
-            code: 'city=revenue:30;path=a:0,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y',
+            code: 'city=revenue:30;path=a:0,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y;' \
+                  'border=edge:1,type:impassable,color:red;border=edge:2,type:impassable,color:red',
           },
           'Constantinople' => {
             revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'C', port: :public, sea_zones: 2

@@ -101,7 +101,8 @@ describe 'G18OE Wien Suedbahnhof (§14.3)' do
     expect { act!(round, places.first) }.not_to raise_error
   end
 
-  # EXTENSION (#563 Task 9): red until patch 'Wien Suedbahnhof pays the White Cliffs Ferry token' (Step::SpecialToken, cost 0 named by the owner; §14.3).
+  # §14.3 in upstream's form (dd0b77150, replaced patch 0005): the Wien Suedbahnhof is the acting entity and places on the
+  # ferry placeholder slot in Lille.
 
   describe 'with the White Cliffs Ferry (§14.3, §14.7)' do
     let(:wcf) { give_company!(owner, game.company_by_id('WCF')) }
@@ -111,13 +112,17 @@ describe 'G18OE Wien Suedbahnhof (§14.3)' do
       act!(round, Engine::Action::PlaceToken.new(wcf, city: lille, tokener: operator, cost: cost))
     end
 
-    it 'pays the ferry token when the owner names the Wien Suedbahnhof (cost 0)' do
+    def ws_pays_ferry!(round)
+      act!(round, Engine::Action::PlaceToken.new(ws, city: lille, slot: lille.tokens.size, tokener: operator))
+    end
+
+    it 'pays the ferry token when the Wien Suedbahnhof places on the ferry placeholder' do
       ws
       wcf
       round = token_step_round!(phase: '5')
       cash = operator.cash
 
-      wcf_place!(round, cost: 0)
+      ws_pays_ferry!(round)
 
       expect(lille.extra_tokens.map(&:corporation)).to include(operator)
       expect(operator.cash).to eq(cash)
@@ -138,11 +143,12 @@ describe 'G18OE Wien Suedbahnhof (§14.3)' do
       expect(ws).not_to be_closed
     end
 
-    it 'refuses the free ferry token without the Wien Suedbahnhof' do
-      wcf
+    it 'refuses the ferry placeholder to the Wien Suedbahnhof without the White Cliffs Ferry' do
+      ws
       round = token_step_round!(phase: '5')
 
-      expect { wcf_place!(round, cost: 0) }.to raise_error(Engine::GameError, /Wien/)
+      expect { ws_pays_ferry!(round) }.to raise_error(Engine::GameError)
+      expect(ws).not_to be_closed
     end
   end
 end
