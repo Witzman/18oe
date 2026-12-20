@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The flat map's ground as an SVG in the coordinates of the 18xx.games map view (#671, prototype).
+#   bin/map-background <out.svg> [theme]
+set -euo pipefail
+source "$(dirname "$0")/_env"
+cd "$ROOT"
+data="$(mktemp)"
+trap 'rm -f "$data"' EXIT
+bundler exec ruby bin/map_background_data.rb > "$data"
+node web/map-background.ts "$data" "$1" "${2:-}"
