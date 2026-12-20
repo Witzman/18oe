@@ -4,7 +4,7 @@
 // units of the side length (token.ts is pure maths, here only PixiJS) and placed in the objects layer
 // by map.ts, which sets position and scale (= zoom) on every frame.
 import { Container, Graphics } from "pixi.js";
-import { citySlots, doubleTownPill, homeRingColor, junctionArrows, medallionExtent, offboardWedges, revenueBoxLayout, revenueRows, townBars, type Slot } from "../stones.ts";
+import { citySlots, doubleTownPill, homeRingColor, townPill, trackAt, junctionArrows, medallionExtent, offboardWedges, revenueBoxLayout, revenueRows, townBars, type Slot } from "../stones.ts";
 import { contrast } from "../../themes/color.ts";
 import { worldText } from "../world-text.ts";
 import { LINES, revenueRadius } from "../lines-style.ts";
@@ -77,9 +77,8 @@ export function drawNodes(input: NodesInput, theme: RenderTheme): Container {
   }
   g.beginPath();
   const lines = theme.track.style === "lines";
-  // Towns: bars across the track. In the lines style a double town is one pill (below), not a bar per track.
-  const barNodes = lines ? nodes.filter((x) => x.kind !== "double_town") : nodes;
-  for (const bar of townBars(barNodes, axes, lines ? LINES.townLength : theme.townLength, lines ? LINES.townWidth : theme.townWidth)) {
+  // Towns: bars across the track. In the lines style every town is a pill instead (below, #667, #668).
+  for (const bar of lines ? [] : townBars(nodes, axes, theme.townLength, theme.townWidth)) {
     g.poly(bar.map((v, i) => v + (i % 2 === 0 ? origin.x : origin.y)), true).fill({ color: theme.map.cityEdge });
   }
   g.beginPath();
@@ -100,7 +99,10 @@ export function drawNodes(input: NodesInput, theme: RenderTheme): Container {
   }
   node.addChild(g);
   if (lines) {
-    for (const n of nodes.filter((x) => x.kind === "double_town")) node.addChild(drawDoubleTown(n, origin, theme));
+    for (const n of nodes) {
+      if (n.kind === "double_town") node.addChild(drawPill("double-town", doubleTownPill(n, LINES.pillOffset), true, origin, theme));
+      if (n.kind === "town") node.addChild(drawPill("town", townPill(n.pos, trackAt(axes, n.node), LINES.pillOffset), false, origin, theme));
+    }
   }
   // Rings: home (light, solid) and reserved (company colour, dashed).
   const rings = new Graphics();
@@ -153,15 +155,18 @@ export function drawRevenueBox(red: NonNullable<NodesInput["redHex"]>, origin: V
   return out;
 }
 
-/** A double town in the lines style (#667): a white pill with a dark rim across the centre, a dark dot at each end. */
-export function drawDoubleTown(n: NodeGeom, origin: Vec, theme: RenderTheme): Container {
-  const out = new Container({ label: "double-town" });
-  const { a, b } = doubleTownPill(n, LINES.pillOffset);
+/**
+ * A town in the lines style (#667, #668): a white pill with a dark rim from `a` to `b`, a dark dot at each end for a
+ * double town, one in the middle for a single town.
+ */
+export function drawPill(label: "town" | "double-town", { a, b }: { a: Vec; b: Vec }, double: boolean, origin: Vec, theme: RenderTheme): Container {
+  const out = new Container({ label });
   const [ax, ay] = flat(a, origin), [bx, by] = flat(b, origin);
   const g = new Graphics();
   g.moveTo(ax, ay).lineTo(bx, by).stroke({ width: LINES.pillOuter, color: theme.map.cityEdge, cap: "round" });
   g.moveTo(ax, ay).lineTo(bx, by).stroke({ width: LINES.pillInner, color: theme.map.city, cap: "round" });
-  for (const [x, y] of [[ax, ay], [bx, by]] as const) {
+  const dots: [number, number][] = double ? [[ax, ay], [bx, by]] : [[(ax + bx) / 2, (ay + by) / 2]];
+  for (const [x, y] of dots) {
     g.circle(x, y, LINES.dotRadius).fill({ color: theme.map.cityEdge }).stroke({ width: LINES.dotEdge, color: theme.map.city });
   }
   out.addChild(g);
