@@ -77,6 +77,24 @@ export function trackPicture(axes: readonly Axis[], origin: Vec, dims: TrackDims
   return out;
 }
 
+/**
+ * Arc length range [from, to] of an axis drawn as a line (#669): a terminal stub into a junction (a port arrow sits
+ * there, tip at the junction) stops `arrow` before it, so no line shows under the arrow or between two arrows.
+ */
+export function lineRange(axis: Axis, junctions: ReadonlySet<number>, arrow: number): [number, number] {
+  if (!axis.terminal) return [0, axis.length];
+  const at = (e: Axis["a"]) => "node" in e && junctions.has(e.node);
+  const from = at(axis.a) ? Math.min(arrow, axis.length) : 0;
+  const to = at(axis.b) ? Math.max(axis.length - arrow, from) : axis.length;
+  return [from, to];
+}
+
+/** Flat points of the axis between arc lengths `from` and `to`, both ends included. */
+export function linePoints(axis: Axis, origin: Vec, from: number, to: number): number[] {
+  const n = Math.max(1, Math.ceil((to - from) / MAX_STEP));
+  return Array.from({ length: n + 1 }, (_, i) => pointAt(axis, from + ((to - from) * i) / n, origin)).flatMap((p) => [p.x, p.y]);
+}
+
 /** Position of the axis ends in world coordinates (tests: bed ends sit on the edge midpoints). */
 export function axisEnds(axis: Axis, origin: Vec): [Vec, Vec] {
   const a = pointAt(axis, 0, origin), b = pointAt(axis, axis.length, origin);
@@ -111,13 +129,20 @@ export function setTrackStage(t: TrackNode, stage: ZoomStage): void {
   t.rails.visible = v.rails;
 }
 
-export function drawTrack(axes: readonly Axis[], origin: Vec, theme: RenderTheme): TrackNode {
+/** `junctions`: nodes where port arrows sit; in the lines style stubs into them stop at the arrow (#669). */
+export function drawTrack(axes: readonly Axis[], origin: Vec, theme: RenderTheme, junctions: ReadonlySet<number> = new Set()): TrackNode {
   const t = theme.track;
   const pic = trackPicture(axes, origin, t);
   const node = new Container({ label: "track" });
   const line = new Graphics(), bed = new Graphics(), sleepers = new Graphics(), rails = new Graphics();
-  for (const l of pic.lines) line.poly(l, false);
   const lines = t.style === "lines";
+  if (lines) {
+    for (const axis of axes) {
+      if (!(axis.length > 0)) continue;
+      const [from, to] = lineRange(axis, junctions, theme.portArrowLength);
+      if (to > from) line.poly(linePoints(axis, origin, from, to), false);
+    }
+  } else for (const l of pic.lines) line.poly(l, false);
   line.stroke({ width: lines ? LINE_TRACK_WIDTH : t.gauge + 2 * t.railWidth, color: theme.map.rail, join: "round", cap: "butt" });
   if (!lines) {
     for (const p of pic.beds) bed.poly(p, true);

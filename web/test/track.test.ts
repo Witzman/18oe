@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { samplesEvery } from "../render/axis-sample.ts";
 import { Z1_FROM, Z2_FROM, zoomStage } from "../render/camera.ts";
-import { LINE_TRACK_WIDTH, TAPER_TIP, trackPicture, trackVisibility, widthFactor } from "../render/track.ts";
+import { LINE_TRACK_WIDTH, lineRange, linePoints, TAPER_TIP, trackPicture, trackVisibility, widthFactor } from "../render/track.ts";
 import { edgeMidpoint, hexFrame, tileGeometry, type TileParts, type Vec } from "../render/track-axes.ts";
 import brett from "../themes/brett.json" with { type: "json" };
 import atlas from "../themes/atlas.json" with { type: "json" };
@@ -133,4 +133,19 @@ test("lines style shows only the centre line at every zoom stage", () => {
 
 test("lines track is 0.08 wide like 18xx.games (width 8 on hex radius 100)", () => {
   assert.equal(LINE_TRACK_WIDTH, 0.08);
+});
+
+// Workshop #669 (board): in the lines style a port stub ends where its arrow starts, so no line shows under the arrow
+// or between two arrows that meet in the middle of a sea hex.
+test("a stub into a junction stops `arrow` before the junction; other axes keep their whole length", () => {
+  const stub = tileGeometry({ junction: 0, paths: [{ a: { edge: 0 }, b: { node: 0 }, terminal: true }] } as TileParts, 0, frame).axes[0]!;
+  const [from, to] = lineRange(stub, new Set([0]), 0.2);
+  assert.equal(from, 0);
+  assert.ok(Math.abs(to - (stub.length - 0.2)) < 1e-9);
+  assert.deepEqual(lineRange(stub, new Set(), 0.2), [0, stub.length]);
+  const through = straight()[0]!;
+  assert.deepEqual(lineRange(through, new Set([0]), 0.2), [0, through.length]);
+  const pts = pairs(linePoints(stub, O, from, to));
+  const end = pts[pts.length - 1]!, tip = pairs(linePoints(stub, O, 0, stub.length)).at(-1)!;
+  assert.ok(Math.abs(dist(end, tip) - 0.2) < 1e-6, "the line ends 0.2 before the junction");
 });
