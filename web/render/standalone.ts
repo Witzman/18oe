@@ -9,6 +9,7 @@ import { badgeOf, boardState, type Board, type BoardCompany } from "./board.ts";
 import { mountMap, type MapView } from "./map.ts";
 import type { MapGeometry } from "./mapdata.ts";
 import { renderTheme, type RenderTheme } from "./theme.ts";
+import type { TrackStyle } from "../themes/schema.ts";
 
 export type { Board } from "./board.ts";
 
@@ -23,9 +24,10 @@ async function loadFonts(theme: RenderTheme): Promise<void> {
   await Promise.all(wanted.map((font) => document.fonts.load(font).catch(() => [])));
 }
 
-export async function mount(el: HTMLElement, geometry: MapGeometry, board?: Board, themeId?: string): Promise<StandaloneMap> {
+/** `opts.trackStyle` draws track as rails or as lines like 18xx.games (#667); the theme's own when left out. */
+export async function mount(el: HTMLElement, geometry: MapGeometry, board?: Board, themeId?: string, opts: { trackStyle?: TrackStyle } = {}): Promise<StandaloneMap> {
   const found = themeById(themeId);
-  const theme = renderTheme({ theme: found, tileStyle: found.shape.tileStyle });
+  const theme = renderTheme({ theme: found, tileStyle: found.shape.tileStyle, trackStyle: opts.trackStyle });
   await loadFonts(theme);
   // tokens as 18xx.games draws them, in the colours the board brings (#618)
   let companies: BoardCompany[] = [];

@@ -74,6 +74,7 @@ for (const t of themes) {
     assert.equal(t.camera.pitch, 0);
     assert.equal(t.camera.yaw, 0);
     assert.equal(t.track.colorMode, "neutral");
+    assert.equal(t.track.style, "rails");
     assert.equal(t.shape.tileStyle, "full");
   });
 
@@ -232,6 +233,7 @@ test("out-of-range and inconsistent v2 values are rejected", () => {
   t.camera!.pitch = 70;
   t.camera!.yaw = -46;
   t.track!.colorMode = "byBuilder";
+  t.track!.style = "x";
   t.track!.sleeperLength = 0.1;
   t.motion!.enabled = "yes";
   t.motion!.queueMaxMs = 1000;
@@ -242,6 +244,7 @@ test("out-of-range and inconsistent v2 values are rejected", () => {
     "motion.enabled: expected true or false", "motion.queueMaxMs: shorter than runMaxMs",
     "shape.gap: expected a number from 4 to 24", "shape.shadow: expected a CSS box-shadow",
     "track.colorMode: expected builder, neutral or lastRun",
+    "track.style: expected rails or lines",
     "track.sleeperLength: shorter than gauge + railWidth",
   ].sort());
 });
