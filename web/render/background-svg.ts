@@ -11,6 +11,9 @@ import { dashes, markGlyph, seaOfHex, zoneBorders, zoneMarks } from "./sea-zones
 import type { RenderTheme } from "./theme.ts";
 
 /** Same as BLOB_LAYERS in layers/static.ts (that module needs PixiJS). */
+/** Largest deviation of the drawn coast from the smoothed one, in hex sides. */
+const LAND_DETAIL = 0.01;
+
 const BLOB_LAYERS = [{ scale: 0.95, alpha: 0.35 }, { scale: 0.62, alpha: 0.5 }] as const;
 
 /** x' = a x + b y + c, y' = d x + e y + f. */
@@ -48,7 +51,18 @@ export function backgroundSvg(geometry: MapGeometry, theme: RenderTheme, fit: Fi
   const { map } = theme;
   const at = (p: Vec): Vec => ({ x: fit.a * p.x + fit.b * p.y + fit.c, y: fit.d * p.x + fit.e * p.y + fit.f });
   const w = (v: number) => num(v * fit.scale);
-  const poly = (ps: readonly Vec[], closed = true) => ps.length ? `M${ps.map((p) => { const q = at(p); return `${num(q.x)} ${num(q.y)}`; }).join("L")}${closed ? "Z" : ""}` : "";
+  // Whole target units (a hundredth of a hex side), relative steps after the first point: a fraction of the size.
+  const poly = (ps: readonly Vec[], closed = true) => {
+    if (!ps.length) return "";
+    let px = 0, py = 0;
+    const steps = ps.map((p, i) => {
+      const q = at(p), x = Math.round(q.x), y = Math.round(q.y);
+      const s = i === 0 ? `M${x} ${y}` : `${x - px} ${y - py}`;
+      px = x; py = y;
+      return s;
+    });
+    return `${steps[0]}l${steps.slice(1).join(" ")}${closed ? "z" : ""}`;
+  };
   const out: string[] = [];
   const add = (s: string) => out.push(s);
 
@@ -85,11 +99,11 @@ export function backgroundSvg(geometry: MapGeometry, theme: RenderTheme, fit: Fi
     add(`<path d="${poly(g.wave, false)}" fill="none" stroke="${hex(map.seaMarkInk)}" stroke-width="${w(g.width * 0.45)}" stroke-linecap="round"/>`);
   }
 
-  add(`<g clip-path="url(#board)">${strokeRuns(() => map.coastFoam, foamLayers(theme.coastFoamWidth, theme.coastFoamAlpha), 0, true)}</g>`);
+  add(`<g clip-path="url(#board)">${strokeRuns(() => map.coastFoam, foamLayers(theme.coastFoamWidth, theme.coastFoamAlpha), 0.05, true)}</g>`);
   for (const { outer, holes } of landShapes(rings)) {
-    add(`<path d="${poly(outer.points)}${holes.map((h) => poly(h.points)).join("")}" fill="${hex(map.land)}" fill-rule="evenodd"/>`);
+    add(`<path d="${poly(simplify(outer.points, LAND_DETAIL))}${holes.map((h) => poly(simplify(h.points, LAND_DETAIL))).join("")}" fill="${hex(map.land)}" fill-rule="evenodd"/>`);
   }
-  add(`<path d="${rings.map((ring) => poly(ring.points)).join("")}" fill="none" stroke="${hex(map.landLow)}" stroke-opacity="0.8" stroke-width="${w(0.035)}"/>`);
+  add(`<path d="${rings.map((ring) => poly(simplify(ring.points, LAND_DETAIL))).join("")}" fill="none" stroke="${hex(map.landLow)}" stroke-opacity="0.8" stroke-width="${w(0.035)}"/>`);
   const colorOf = { hill: map.landHigh, mountain: map.mountain, water: map.water } as const;
   for (const kind of theme.terrainBlobAlpha > 0 ? (["water", "hill", "mountain"] as const) : []) {
     for (const h of geometry.hexes) {
