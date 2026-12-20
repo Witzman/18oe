@@ -4,9 +4,12 @@
 // units of the side length (token.ts is pure maths, here only PixiJS) and placed in the objects layer
 // by map.ts, which sets position and scale (= zoom) on every frame.
 import { Container, Graphics } from "pixi.js";
-import { citySlots, homeRingColor, junctionArrows, medallionExtent, offboardWedges, revenueBoxLayout, revenueRows, townBars, type Slot } from "../stones.ts";
+import { citySlots, doubleTownPill, homeRingColor, junctionArrows, medallionExtent, offboardWedges, revenueBoxLayout, revenueRows, townBars, type Slot } from "../stones.ts";
 import { contrast } from "../../themes/color.ts";
 import { worldText } from "../world-text.ts";
+import { LINES, revenueRadius } from "../lines-style.ts";
+
+export { LINES, revenueRadius } from "../lines-style.ts";
 import type { RenderTheme } from "../theme.ts";
 import type { Axis, HexFrame, NodeGeom, Revenue, TileParts, Vec } from "../track-axes.ts";
 
@@ -73,8 +76,10 @@ export function drawNodes(input: NodesInput, theme: RenderTheme): Container {
       .fill({ color: theme.map.ferry }).stroke({ width: EDGE_LINE, color: theme.map.cityEdge, join: "round" });
   }
   g.beginPath();
-  // Towns: bars across the track.
-  for (const bar of townBars(nodes, axes, theme.townLength, theme.townWidth)) {
+  const lines = theme.track.style === "lines";
+  // Towns: bars across the track. In the lines style a double town is one pill (below), not a bar per track.
+  const barNodes = lines ? nodes.filter((x) => x.kind !== "double_town") : nodes;
+  for (const bar of townBars(barNodes, axes, lines ? LINES.townLength : theme.townLength, lines ? LINES.townWidth : theme.townWidth)) {
     g.poly(bar.map((v, i) => v + (i % 2 === 0 ? origin.x : origin.y)), true).fill({ color: theme.map.cityEdge });
   }
   g.beginPath();
@@ -85,14 +90,18 @@ export function drawNodes(input: NodesInput, theme: RenderTheme): Container {
     g.fill({ color });
   };
   if (slots.length) {
-    plate(EDGE_LINE, theme.map.cityEdge);
+    plate(lines ? LINES.cityEdge : EDGE_LINE, theme.map.cityEdge);
     plate(0, theme.map.city);
   }
-  for (const s of slots) {
+  // the lines style shows the white slot circles alone, like 18xx.games
+  for (const s of lines ? [] : slots) {
     const [x, y] = flat(s.pos, origin);
     g.circle(x, y, r * 0.78).stroke({ width: EDGE_LINE * 0.7, color: theme.map.cityEdge });
   }
   node.addChild(g);
+  if (lines) {
+    for (const n of nodes.filter((x) => x.kind === "double_town")) node.addChild(drawDoubleTown(n, origin, theme));
+  }
   // Rings: home (light, solid) and reserved (company colour, dashed).
   const rings = new Graphics();
   for (const ring of input.rings ?? []) {
@@ -141,6 +150,33 @@ export function drawRevenueBox(red: NonNullable<NodesInput["redHex"]>, origin: V
   });
   // the name gets a rim in the colour of the hex, so a track that runs under it does not cut it
   if (red.name) out.addChild(worldText(red.name, red.city ? 0.14 : 0.15, theme.map.label, theme, { x: origin.x + L.name.x, y: origin.y + L.name.y }, theme.map.tileRed));
+  return out;
+}
+
+/** A double town in the lines style (#667): a white pill with a dark rim across the centre, a dark dot at each end. */
+export function drawDoubleTown(n: NodeGeom, origin: Vec, theme: RenderTheme): Container {
+  const out = new Container({ label: "double-town" });
+  const { a, b } = doubleTownPill(n, LINES.pillOffset);
+  const [ax, ay] = flat(a, origin), [bx, by] = flat(b, origin);
+  const g = new Graphics();
+  g.moveTo(ax, ay).lineTo(bx, by).stroke({ width: LINES.pillOuter, color: theme.map.cityEdge, cap: "round" });
+  g.moveTo(ax, ay).lineTo(bx, by).stroke({ width: LINES.pillInner, color: theme.map.city, cap: "round" });
+  for (const [x, y] of [[ax, ay], [bx, by]] as const) {
+    g.circle(x, y, LINES.dotRadius).fill({ color: theme.map.cityEdge }).stroke({ width: LINES.dotEdge, color: theme.map.city });
+  }
+  out.addChild(g);
+  return out;
+}
+
+/**
+ * A revenue in the lines style (#667): a white circle with a grey rim and the value in black, in side lengths, drawn
+ * with the tile so it scales with the map. Text size: ASSUMPTION, read off the tile page.
+ */
+export function drawRevenueCircle(value: number, at: Vec, theme: RenderTheme): Container {
+  const out = new Container({ label: "revenue" });
+  const r = revenueRadius(value);
+  out.addChild(new Graphics().circle(at.x, at.y, r).fill({ color: theme.map.city }).stroke({ width: LINES.cityEdge, color: LINES.revenueEdge }));
+  out.addChild(worldText(String(value), value >= 100 ? 0.15 : 0.17, theme.map.label, theme, at));
   return out;
 }
 

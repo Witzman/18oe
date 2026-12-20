@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { samplesEvery } from "../render/axis-sample.ts";
 import { Z1_FROM, Z2_FROM, zoomStage } from "../render/camera.ts";
-import { TAPER_TIP, trackPicture, trackVisibility, widthFactor } from "../render/track.ts";
+import { LINE_TRACK_WIDTH, TAPER_TIP, trackPicture, trackVisibility, widthFactor } from "../render/track.ts";
 import { edgeMidpoint, hexFrame, tileGeometry, type TileParts, type Vec } from "../render/track-axes.ts";
 import brett from "../themes/brett.json" with { type: "json" };
 import atlas from "../themes/atlas.json" with { type: "json" };
@@ -108,10 +108,10 @@ test("crossing paths without a node: one bed, sleeper set and two rails per axis
   assert.equal(pic.lines.length, 2);
 });
 
-test("zoom stages: Z0 line, Z1 bed and rails, Z2 everything", () => {
-  assert.deepEqual(trackVisibility(0), { line: true, bed: false, sleepers: false, rails: false });
-  assert.deepEqual(trackVisibility(1), { line: false, bed: true, sleepers: false, rails: true });
-  assert.deepEqual(trackVisibility(2), { line: false, bed: true, sleepers: true, rails: true });
+test("rails style keeps today's stages: Z0 line, Z1 bed and rails, Z2 everything", () => {
+  assert.deepEqual(trackVisibility(0, "rails"), { line: true, bed: false, sleepers: false, rails: false });
+  assert.deepEqual(trackVisibility(1, "rails"), { line: false, bed: true, sleepers: false, rails: true });
+  assert.deepEqual(trackVisibility(2, "rails"), { line: false, bed: true, sleepers: true, rails: true });
   assert.equal(zoomStage(Z1_FROM - 1), 0);
   assert.equal(zoomStage(Z2_FROM + 1), 2);
 });
@@ -122,4 +122,15 @@ test("both themes give the track picture its own colours and a consistent geomet
     assert.ok(t.track.sleeperLength >= t.track.gauge + t.track.railWidth);
     assert.ok(t.track.bedWidth >= t.track.sleeperLength);
   }
+});
+
+// Workshop #667: the add-on draws track like the tile set of 18xx.games, a plain line at every zoom stage.
+test("lines style shows only the centre line at every zoom stage", () => {
+  for (const stage of [0, 1, 2] as const) {
+    assert.deepEqual(trackVisibility(stage, "lines"), { line: true, bed: false, sleepers: false, rails: false });
+  }
+});
+
+test("lines track is 0.08 wide like 18xx.games (width 8 on hex radius 100)", () => {
+  assert.equal(LINE_TRACK_WIDTH, 0.08);
 });

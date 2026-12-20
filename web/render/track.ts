@@ -11,12 +11,15 @@ import { Container, Graphics } from "pixi.js";
 import { polyline, samplesEvery, pointAt } from "./axis-sample.ts";
 import type { ZoomStage } from "./camera.ts";
 import type { RenderTheme } from "./theme.ts";
+import type { TrackStyle } from "../themes/schema.ts";
 import type { Axis, Vec } from "./track-axes.ts";
 
 /** A terminal track tapers over its last 30 % towards the node (ui-spec 2.6). */
 export const TAPER = 0.3;
 /** Width factor at the tip of a tapered track. */
 export const TAPER_TIP = 0.15;
+/** Track width of the lines style: 18xx.games draws track 8 wide on a hex radius of 100 (track_node_path.rb). */
+export const LINE_TRACK_WIDTH = 0.08;
 /** Maximum distance of polyline points (ui-spec 2.6). */
 const MAX_STEP = 0.05;
 
@@ -87,18 +90,21 @@ export interface TrackNode {
   bed: Graphics;
   sleepers: Graphics;
   rails: Graphics;
+  style: TrackStyle;
 }
 
 /**
  * Zoom stages (ui-spec 2.8): Z0 one line per axis, Z1 bed and rails, Z2 bed, sleepers and rails.
  * (Z0 line width: the outer rail edges, so the picture does not thin out when sleepers drop away.)
+ * The lines style (#667) is the centre line at every stage.
  */
-export function trackVisibility(stage: ZoomStage): { line: boolean; bed: boolean; sleepers: boolean; rails: boolean } {
+export function trackVisibility(stage: ZoomStage, style: TrackStyle): { line: boolean; bed: boolean; sleepers: boolean; rails: boolean } {
+  if (style === "lines") return { line: true, bed: false, sleepers: false, rails: false };
   return { line: stage === 0, bed: stage >= 1, sleepers: stage >= 2, rails: stage >= 1 };
 }
 
 export function setTrackStage(t: TrackNode, stage: ZoomStage): void {
-  const v = trackVisibility(stage);
+  const v = trackVisibility(stage, t.style);
   t.line.visible = v.line;
   t.bed.visible = v.bed;
   t.sleepers.visible = v.sleepers;
@@ -111,13 +117,16 @@ export function drawTrack(axes: readonly Axis[], origin: Vec, theme: RenderTheme
   const node = new Container({ label: "track" });
   const line = new Graphics(), bed = new Graphics(), sleepers = new Graphics(), rails = new Graphics();
   for (const l of pic.lines) line.poly(l, false);
-  line.stroke({ width: t.gauge + 2 * t.railWidth, color: theme.map.rail, join: "round", cap: "butt" });
-  for (const p of pic.beds) bed.poly(p, true);
-  bed.fill({ color: theme.map.bed });
-  for (const q of pic.sleepers) sleepers.poly(q, true);
-  sleepers.fill({ color: theme.map.sleeper });
-  for (const r of pic.rails) rails.poly(r, false);
-  rails.stroke({ width: t.railWidth, color: theme.map.rail, join: "round", cap: "butt" });
+  const lines = t.style === "lines";
+  line.stroke({ width: lines ? LINE_TRACK_WIDTH : t.gauge + 2 * t.railWidth, color: theme.map.rail, join: "round", cap: "butt" });
+  if (!lines) {
+    for (const p of pic.beds) bed.poly(p, true);
+    bed.fill({ color: theme.map.bed });
+    for (const q of pic.sleepers) sleepers.poly(q, true);
+    sleepers.fill({ color: theme.map.sleeper });
+    for (const r of pic.rails) rails.poly(r, false);
+    rails.stroke({ width: t.railWidth, color: theme.map.rail, join: "round", cap: "butt" });
+  }
   node.addChild(line, bed, sleepers, rails);
-  return { node, line, bed, sleepers, rails };
+  return { node, line, bed, sleepers, rails, style: t.style };
 }

@@ -34,7 +34,7 @@ import { drawFerryLine } from "./layers/ferry.ts";
 import { drawPortMark } from "./layers/port.ts";
 import { nameLabels, nameVisible } from "./names.ts";
 import { portCornerSide, portMarks, type PortMark } from "./ports.ts";
-import { BADGE_FILL, drawNodes, drawTargetCity, inkOn, makeBadge, makeToken, type Ring } from "./layers/nodes.ts";
+import { BADGE_FILL, drawNodes, drawRevenueCircle, drawTargetCity, inkOn, makeBadge, makeToken, type Ring } from "./layers/nodes.ts";
 import type { Badge } from "./board.ts";
 import { citySlots, companyIndex, labelAt, revenueAll, revenueNow, shieldAt, medallionExtent, slotsNear, type Slot } from "./stones.ts";
 import { hexesNear, hexIsFingerSized, inertiaStep, INERTIA_STOP, pushSample, releaseVelocity, type Sample } from "./touch.ts";
@@ -48,10 +48,10 @@ import { currentRenderTheme, type RenderTheme } from "./theme.ts";
 import { changedHexes, signatures, type TileSignatures } from "./tilestate.ts";
 import { buildPreview, type PreviewNode } from "./preview.ts";
 
-export const LAYERS = ["sea", "seaMarks", "land", "walls", "grid", "tiles", "overlay", "routes", "objects", "labels", "ui"] as const;
+export const LAYERS = ["sea", "seaMarks", "land", "walls", "grid", "tiles", "borders", "overlay", "routes", "objects", "labels", "ui"] as const;
 export type LayerName = (typeof LAYERS)[number];
 /** Flat layers with one container per height level. */
-const LEVELED = ["land", "grid", "tiles", "overlay"] as const satisfies readonly LayerName[];
+const LEVELED = ["land", "grid", "tiles", "borders", "overlay"] as const satisfies readonly LayerName[];
 type Leveled = (typeof LEVELED)[number];
 
 export interface MapTargets {
@@ -168,7 +168,7 @@ export async function mountMap(el: HTMLElement, geometry: MapGeometry, options: 
   // Per-build state (rebuilt on theme change).
   let scene!: Scene;
   let levelRL: RenderLayer[] = [];
-  let levelNodes: Record<Leveled, Container[]> = { land: [], grid: [], tiles: [], overlay: [] };
+  let levelNodes: Record<Leveled, Container[]> = { land: [], grid: [], tiles: [], borders: [], overlay: [] };
   let wallNodes: Container[] = [];
   let seaLevel!: Container;
   let seaMarksLevel!: Container;
@@ -225,7 +225,7 @@ export async function mountMap(el: HTMLElement, geometry: MapGeometry, options: 
     view = { ...view, centerX: c.x, centerY: c.y };
     seaLevel = layers.sea.addChild(new Container({ label: "level0" }));
     seaMarksLevel = layers.seaMarks.addChild(new Container({ label: "level0" }));
-    levelNodes = { land: [], grid: [], tiles: [], overlay: [] };
+    levelNodes = { land: [], grid: [], tiles: [], borders: [], overlay: [] };
     wallNodes = [];
     const wallGraphics = drawWalls(scene, { ...view, zoom: 1, panX: 0, panY: 0 }, theme);
     scene.levels.forEach((z, i) => {
@@ -260,6 +260,7 @@ export async function mountMap(el: HTMLElement, geometry: MapGeometry, options: 
     }
     for (const b of drawGrid(scene, theme)) {
       levelNodes.grid[b.level]!.addChild(b.node);
+      if (b.borders) levelNodes.borders[b.level]!.addChild(b.borders);
       blocks.push(b);
     }
     cacheRes = 0;
@@ -522,7 +523,8 @@ export async function mountMap(el: HTMLElement, geometry: MapGeometry, options: 
         if (!text) continue;
         const slotsN = n.kind === "city" ? (parts.cities?.find((c) => c.node === n.node)?.slots ?? 1) : 1;
         const at = shieldAt(n, medallionExtent(slotsN, theme.slotRadius), frame3);
-        mark(id, text, { x: g.x + at.x, y: g.y + at.y }, g.z);
+        if (theme.track.style === "lines" && n.kind !== "offboard" && v) node.addChild(drawRevenueCircle(v, { x: g.x + at.x, y: g.y + at.y }, theme));
+        else mark(id, text, { x: g.x + at.x, y: g.y + at.y }, g.z);
       }
     }
     if (parts?.labels?.length) {

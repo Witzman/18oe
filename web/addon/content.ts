@@ -7,6 +7,7 @@ import { mount } from "../render/standalone.ts";
 import { readGeometry } from "./geometry.ts";
 import { boardStyles, mountMarket } from "./market.ts";
 import { followGame, installMarketTag } from "./page.ts";
+import { MAP_OPTIONS } from "./style.ts";
 import { createViews } from "./views.ts";
 
 /** Only the full game: the UK-France scenario is not tried. */
@@ -30,7 +31,7 @@ function run(Opal: any): void {
     frame: (draw) => { requestAnimationFrame(draw); },
     map: (stage, game, first) => {
       addFonts();
-      return mount(stage, readGeometry(Opal, game), first);
+      return mount(stage, readGeometry(Opal, game), first, undefined, MAP_OPTIONS);
     },
     market: (stage) => {
       addFonts();

@@ -36,6 +36,7 @@ export const TILE_STYLES = ["full", "inner"] as const;
 export type TileStyle = (typeof TILE_STYLES)[number];
 export type TrackColorMode = (typeof TRACK_COLOR_MODES)[number];
 export type TrackColorPart = (typeof TRACK_COLOR_PARTS)[number];
+export type TrackStyle = (typeof TRACK_STYLES)[number];
 
 export const FONT_KEYS = ["head", "body"] as const;
 /** Type scale in px (#298): xs..xl steps, heading for panel titles, display for the top bar. Base size is `md`. */
@@ -47,6 +48,8 @@ export const TILE_COLOR_KEYS = ["tileYellow", "tileGreen", "tileBrown", "tileGra
 /** Where the company colour sits on track (#11: not by builder; neutral is the owner's choice). */
 export const TRACK_COLOR_MODES = ["builder", "neutral", "lastRun"] as const;
 export const TRACK_COLOR_PARTS = ["bed", "sleepers", "rails"] as const;
+/** How track is drawn: rails with sleepers (our map), or one plain line like the tile set of 18xx.games (#667). */
+export const TRACK_STYLES = ["rails", "lines"] as const;
 
 /** Numeric tokens with their allowed range (ui-spec 1.3). Lengths are in hex side lengths. */
 export const NUMBER_RANGES = {
@@ -119,7 +122,7 @@ export const NUMBER_RANGES = {
 } as const satisfies Record<string, Record<string, readonly [number, number]>>;
 
 export const CAMERA_KEYS = Object.keys(NUMBER_RANGES.camera) as (keyof typeof NUMBER_RANGES.camera)[];
-export const TRACK_KEYS = [...Object.keys(NUMBER_RANGES.track), "colorMode", "colorPart"] as const;
+export const TRACK_KEYS = [...Object.keys(NUMBER_RANGES.track), "colorMode", "colorPart", "style"] as const;
 export const MOTION_KEYS = [...Object.keys(NUMBER_RANGES.motion), "enabled"] as const;
 export const TYPE_SCALE_KEYS = Object.keys(NUMBER_RANGES.type) as (keyof typeof NUMBER_RANGES.type)[];
 export const SPACE_SCALE_KEYS = Object.keys(NUMBER_RANGES.space) as (keyof typeof NUMBER_RANGES.space)[];
@@ -143,7 +146,7 @@ export interface Theme {
   player: Colors<"player">;
   font: Record<(typeof FONT_KEYS)[number], string>;
   camera: Record<keyof typeof NUMBER_RANGES.camera, number>;
-  track: Record<keyof typeof NUMBER_RANGES.track, number> & { colorMode: TrackColorMode; colorPart: TrackColorPart };
+  track: Record<keyof typeof NUMBER_RANGES.track, number> & { colorMode: TrackColorMode; colorPart: TrackColorPart; style: TrackStyle };
   motion: Record<keyof typeof NUMBER_RANGES.motion, number> & {
     /** Overridden by prefers-reduced-motion and the player's setting. */
     enabled: boolean;
@@ -219,6 +222,7 @@ export function themeProblems(raw: unknown): string[] {
     const t = raw.track;
     if (!TRACK_COLOR_MODES.includes(t.colorMode as TrackColorMode)) problems.push("track.colorMode: expected builder, neutral or lastRun");
     if (!TRACK_COLOR_PARTS.includes(t.colorPart as TrackColorPart)) problems.push("track.colorPart: expected bed, sleepers or rails");
+    if (!TRACK_STYLES.includes(t.style as TrackStyle)) problems.push("track.style: expected rails or lines");
     const [g, rw, sl, bw] = [t.gauge, t.railWidth, t.sleeperLength, t.bedWidth];
     if ([g, rw, sl, bw].every((v) => typeof v === "number")) {
       // Geometry must hold together: sleepers reach past both rails, the bed past the sleepers.

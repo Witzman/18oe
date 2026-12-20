@@ -315,7 +315,8 @@
     "runRing": 0.2,
     "runMinPx": 3,
     "colorMode": "neutral",
-    "colorPart": "bed"
+    "colorPart": "bed",
+    "style": "rails"
   },
   "motion": {
     "runMsPerHex": 220,

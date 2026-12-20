@@ -25,7 +25,7 @@ function inlineFonts() {
 const inScript = (text) => text.replace(/<\/script/gi, "<\\/script");
 const data = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 
-function page(bundle, geometry, board) {
+function page(bundle, geometry, board, trackStyle) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -50,7 +50,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
   const status = document.getElementById("status");
   try {
     const started = performance.now();
-    window.oeMap = await OeMap.mount(document.getElementById("map"), ${data(geometry)}, ${data(board)});
+    window.oeMap = await OeMap.mount(document.getElementById("map"), ${data(geometry)}, ${data(board)}, undefined, ${data(trackStyle ? { trackStyle } : {})});
     await window.oeMap.view.rendered();
     status.textContent = "";
     document.body.dataset.ready = String(Math.round(performance.now() - started));
@@ -65,7 +65,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 `;
 }
 
-export async function buildStandalone({ out, geometry, board }) {
+export async function buildStandalone({ out, geometry, board, trackStyle }) {
   const version = readFileSync(join(root, "..", "VERSION"), "utf8").trim();
   const result = await build({
     entryPoints: [join(root, "render", "standalone.ts")],
@@ -84,7 +84,7 @@ export async function buildStandalone({ out, geometry, board }) {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "oe-map.js"), bundle);
   const read = (file) => JSON.parse(readFileSync(file, "utf8"));
-  writeFileSync(join(out, "map.html"), page(bundle, read(geometry), read(board)));
+  writeFileSync(join(out, "map.html"), page(bundle, read(geometry), read(board), trackStyle));
   const [outputInfo] = Object.values(result.metafile.outputs);
   return { inputs: Object.keys(result.metafile.inputs), bytes: outputInfo.bytes, sizes: outputInfo.inputs };
 }
@@ -92,13 +92,13 @@ export async function buildStandalone({ out, geometry, board }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const option = (name) => { const i = args.indexOf(`--${name}`); return i < 0 ? null : args[i + 1]; };
-  const geometry = option("geometry"), board = option("board");
+  const geometry = option("geometry"), board = option("board"), trackStyle = option("track-style") ?? undefined;
   if (!geometry || !board) {
-    console.error("usage: node build-standalone.mjs --geometry map.json --board board.json [--out dist-standalone]");
+    console.error("usage: node build-standalone.mjs --geometry map.json --board board.json [--track-style rails|lines] [--out dist-standalone]");
     process.exit(2);
   }
   const out = option("out") ?? join(root, "dist-standalone");
-  const { bytes, sizes } = await buildStandalone({ out, geometry, board });
+  const { bytes, sizes } = await buildStandalone({ out, geometry, board, trackStyle });
   const groups = {};
   for (const [file, info] of Object.entries(sizes)) {
     const group = file.startsWith("node_modules/") ? file.split("/")[1] : file.split("/")[0];

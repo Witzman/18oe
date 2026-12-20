@@ -2,7 +2,8 @@
 // variables: web/themes/*.json. No colour is written down here.
 import { choiceFromRoot, type Choice, type Root } from "../themes/choice.ts";
 import { hexToNumber } from "../themes/color.ts";
-import { COLOR_KEYS, type ColorGroup, type Theme, type TileStyle } from "../themes/schema.ts";
+import { LINES } from "./lines-style.ts";
+import { COLOR_KEYS, type ColorGroup, type Theme, type TileStyle, type TrackStyle } from "../themes/schema.ts";
 
 type Numeric<G extends ColorGroup> = Record<(typeof COLOR_KEYS)[G][number], number>;
 
@@ -88,7 +89,8 @@ function numeric<G extends ColorGroup>(theme: Theme, group: G): Numeric<G> {
   return Object.fromEntries(COLOR_KEYS[group].map((k) => [k, hexToNumber(colors[k]!)])) as Numeric<G>;
 }
 
-export function renderTheme(choice: Pick<Choice, "theme" | "tileStyle">): RenderTheme {
+/** `trackStyle` overrides the theme's track.style (the add-on draws track like 18xx.games, #667). */
+export function renderTheme(choice: Pick<Choice, "theme" | "tileStyle"> & { trackStyle?: TrackStyle }): RenderTheme {
   const t = choice.theme;
   return {
     id: t.id,
@@ -99,7 +101,7 @@ export function renderTheme(choice: Pick<Choice, "theme" | "tileStyle">): Render
     companies: Object.fromEntries(Object.entries(t.companies).map(([id, c]) => [id, { bg: hexToNumber(c.bg), ink: hexToNumber(c.ink), edge: hexToNumber(c.edge) }])),
     player: numeric(t, "player"),
     camera: { ...t.camera },
-    track: { ...t.track },
+    track: { ...t.track, style: choice.trackStyle ?? t.track.style },
     motion: { ...t.motion },
     tileStyle: choice.tileStyle,
     hexLineAlpha: t.shape.hexLineAlpha,
@@ -132,7 +134,7 @@ export function renderTheme(choice: Pick<Choice, "theme" | "tileStyle">): Render
     seaCoastAlpha: t.shape.seaCoastAlpha,
     coastFoamWidth: t.shape.coastFoamWidth,
     coastFoamAlpha: t.shape.coastFoamAlpha,
-    slotRadius: t.shape.slotRadius,
+    slotRadius: (choice.trackStyle ?? t.track.style) === "lines" ? LINES.slotRadius : t.shape.slotRadius,
     tokenRadius: t.shape.tokenRadius,
     townLength: t.shape.townLength,
     townWidth: t.shape.townWidth,

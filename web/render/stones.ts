@@ -112,6 +112,17 @@ export function townBars(nodes: readonly NodeGeom[], axes: readonly Axis[], leng
 }
 
 /**
+ * The pill of a double town as 18xx.games draws it (#667): its two ends, `offset` each side of the node, on the line
+ * through the double town's two marks.
+ */
+export function doubleTownPill(g: NodeGeom, offset: number): { a: Vec; b: Vec } {
+  const [m0, m1] = g.marks ?? [g.pos, g.pos];
+  const dx = m1.x - m0.x, dy = m1.y - m0.y, n = Math.hypot(dx, dy) || 1;
+  const ux = (dx / n) * offset, uy = (dy / n) * offset;
+  return { a: { x: g.pos.x - ux, y: g.pos.y - uy }, b: { x: g.pos.x + ux, y: g.pos.y + uy } };
+}
+
+/**
  * Arrow heads at the junction of a sea hex (#444): a port stub runs from a land side into the middle of the hex
  * and ends in an arrow. One triangle per stub, the tip at the junction, pointing along the stub, `length` long and
  * `width` wide across it. Nothing for a junction without a stub: a track junction on land branches paths that are
