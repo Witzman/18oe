@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  citySlots, hitSlot, medallionExtent, offboardWedges, revenueAll, revenueNow, slotOffsets, SLOT_OVERLAP, townBar, townBars,
+  citySlots, doubleTownPill, hitSlot, medallionExtent, offboardWedges, revenueAll, revenueNow, slotOffsets, SLOT_OVERLAP, townBar, townBars,
 } from "../render/stones.ts";
 import { hexFrame, tileGeometry, type NodeGeom } from "../render/track-axes.ts";
 
@@ -135,4 +135,20 @@ test("revenueBoxLayout: no phase numbers beside the box of a red city (#453)", a
   const { revenueBoxLayout } = await import("../render/stones.ts");
   assert.equal(revenueBoxLayout(4, true).phases, false);
   assert.equal(revenueBoxLayout(4, false).phases, true);
+});
+
+// Workshop #667: a double town as 18xx.games draws it (double_town_dot.rb): one pill across the centre, on the double
+// town's axis, DOT_OFFSET 12 each side on a hex radius of 100.
+test("double town pill lies on the double town's axis, 0.12 each side of the centre", () => {
+  for (const axis of [0, 0.5, 1, 1.5, 2]) {
+    for (const rotation of [0, 1, 4]) {
+      const parts = { double_towns: [{ node: 0, axis }], paths: [{ a: { edge: 0 }, b: { node: 0 } }, { a: { edge: 3 }, b: { node: 0 } }] };
+      const g = tileGeometry(parts, rotation, frame).nodes.find((n) => n.kind === "double_town")!;
+      const { a, b } = doubleTownPill(g, 0.12);
+      assert.ok(Math.abs(d(a, g.pos) - 0.12) < 1e-9 && Math.abs(d(b, g.pos) - 0.12) < 1e-9, `axis ${axis} rotation ${rotation}`);
+      const m = { x: g.marks![1].x - g.marks![0].x, y: g.marks![1].y - g.marks![0].y };
+      const cross = (a.x - b.x) * m.y - (a.y - b.y) * m.x;
+      assert.ok(Math.abs(cross) < 1e-9, `parallel to the marks, axis ${axis}`);
+    }
+  }
 });

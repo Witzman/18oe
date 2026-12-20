@@ -34,7 +34,7 @@ import { drawFerryLine } from "./layers/ferry.ts";
 import { drawPortMark } from "./layers/port.ts";
 import { nameLabels, nameVisible } from "./names.ts";
 import { portCornerSide, portMarks, type PortMark } from "./ports.ts";
-import { BADGE_FILL, drawNodes, drawTargetCity, inkOn, makeBadge, makeToken, type Ring } from "./layers/nodes.ts";
+import { BADGE_FILL, drawNodes, drawRevenueCircle, drawTargetCity, inkOn, makeBadge, makeToken, type Ring } from "./layers/nodes.ts";
 import type { Badge } from "./board.ts";
 import { citySlots, companyIndex, labelAt, revenueAll, revenueNow, shieldAt, medallionExtent, slotsNear, type Slot } from "./stones.ts";
 import { hexesNear, hexIsFingerSized, inertiaStep, INERTIA_STOP, pushSample, releaseVelocity, type Sample } from "./touch.ts";
@@ -523,7 +523,8 @@ export async function mountMap(el: HTMLElement, geometry: MapGeometry, options: 
         if (!text) continue;
         const slotsN = n.kind === "city" ? (parts.cities?.find((c) => c.node === n.node)?.slots ?? 1) : 1;
         const at = shieldAt(n, medallionExtent(slotsN, theme.slotRadius), frame3);
-        mark(id, text, { x: g.x + at.x, y: g.y + at.y }, g.z);
+        if (theme.track.style === "lines" && n.kind !== "offboard" && v) node.addChild(drawRevenueCircle(v, { x: g.x + at.x, y: g.y + at.y }, theme));
+        else mark(id, text, { x: g.x + at.x, y: g.y + at.y }, g.z);
       }
     }
     if (parts?.labels?.length) {

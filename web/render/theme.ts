@@ -2,6 +2,7 @@
 // variables: web/themes/*.json. No colour is written down here.
 import { choiceFromRoot, type Choice, type Root } from "../themes/choice.ts";
 import { hexToNumber } from "../themes/color.ts";
+import { LINES } from "./lines-style.ts";
 import { COLOR_KEYS, type ColorGroup, type Theme, type TileStyle, type TrackStyle } from "../themes/schema.ts";
 
 type Numeric<G extends ColorGroup> = Record<(typeof COLOR_KEYS)[G][number], number>;
@@ -133,7 +134,7 @@ export function renderTheme(choice: Pick<Choice, "theme" | "tileStyle"> & { trac
     seaCoastAlpha: t.shape.seaCoastAlpha,
     coastFoamWidth: t.shape.coastFoamWidth,
     coastFoamAlpha: t.shape.coastFoamAlpha,
-    slotRadius: t.shape.slotRadius,
+    slotRadius: (choice.trackStyle ?? t.track.style) === "lines" ? LINES.slotRadius : t.shape.slotRadius,
     tokenRadius: t.shape.tokenRadius,
     townLength: t.shape.townLength,
     townWidth: t.shape.townWidth,
