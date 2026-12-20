@@ -22,6 +22,8 @@ export interface Block {
   node: Container;
   /** Parts shown only from zoom stage Z1 (hex lines, terrain signs). */
   detail?: Container;
+  /** Track-rights borders and impassable sides, drawn in the borders layer above the tiles (#667). */
+  borders?: Container;
 }
 
 const flat = (ps: Vec[]) => ps.flatMap((p) => [p.x, p.y]);
@@ -140,8 +142,10 @@ export function drawGrid(scene: Scene, theme: RenderTheme): Block[] {
     if (walls) wall.stroke({ width: theme.zoneLine, color: theme.map.impassable, cap: "round" });
     const group = new Container();
     group.addChild(detail, signs);
-    node.addChild(group, zone, wall);
-    out.push({ level, box, node, detail: group });
+    node.addChild(group);
+    const borders = new Container({ label: "borders" });
+    borders.addChild(zone, wall);
+    out.push({ level, box, node, detail: group, borders });
   }
   return out;
 }
