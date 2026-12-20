@@ -11,6 +11,7 @@ import { boardNode, boardStyles } from "../addon/market.ts";
 import { followGame, installHook, installMarketTag, readBoard, tagMarket } from "../addon/page.ts";
 import { attachMap, attachMarket } from "../addon/place.ts";
 import { createViews } from "../addon/views.ts";
+import { MAP_OPTIONS } from "../addon/style.ts";
 import { find, textOf } from "../ui/kit/vnode.ts";
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -429,4 +430,9 @@ test("the build writes a Manifest V3 extension for the page world, by default fo
 
   await buildAddon({ out, site: true });
   assert.ok(JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")).content_scripts[0].matches.includes("https://18xx.games/*"));
+});
+
+// Workshop #667: the add-on draws tiles with track like the tile set of 18xx.games; the web UI keeps its rails.
+test("the add-on draws track in the 18xx.games style", () => {
+  assert.deepEqual(MAP_OPTIONS, { trackStyle: "lines" });
 });
