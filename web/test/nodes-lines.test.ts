@@ -39,3 +39,11 @@ test("a revenue in the lines style is a white circle of the 18xx size, at the gi
   assert.ok(Math.abs((b.maxX - b.minX) / 2 - (0.17 + LINES.cityEdge / 2)) < 1e-6);
   assert.ok(Math.abs((b.minX + b.maxX) / 2 - 2) < 1e-6 && Math.abs((b.minY + b.maxY) / 2 - 3) < 1e-6);
 });
+
+test("lines style draws a single town as a pill with one dot, not as a bar", () => {
+  const parts: TileParts = { towns: [{ node: 0 }], paths: [{ a: { edge: 0 }, b: { node: 0 } }, { a: { edge: 3 }, b: { node: 0 } }] };
+  const geom = tileGeometry(parts, 0, frame);
+  const input = { parts, nodes: geom.nodes, axes: geom.axes, frame, origin: { x: 0, y: 0 } };
+  assert.ok(labels(drawNodes(input, renderTheme({ theme: brett, tileStyle: "full", trackStyle: "lines" }))).includes("town"));
+  assert.ok(!labels(drawNodes(input, renderTheme({ theme: brett, tileStyle: "full", trackStyle: "rails" }))).includes("town"));
+});

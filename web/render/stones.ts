@@ -123,6 +123,16 @@ export function doubleTownPill(g: NodeGeom, offset: number): { a: Vec; b: Vec } 
 }
 
 /**
+ * The pill of a single town in the lines style (#668): its two ends, `offset` each side of the town along the track
+ * through it, level when no track reaches the town.
+ */
+export function townPill(pos: Vec, tangent: Vec | null, offset: number): { a: Vec; b: Vec } {
+  const n = tangent ? Math.hypot(tangent.x, tangent.y) : 0;
+  const ux = n > 0 ? (tangent!.x / n) * offset : offset, uy = n > 0 ? (tangent!.y / n) * offset : 0;
+  return { a: { x: pos.x - ux, y: pos.y - uy }, b: { x: pos.x + ux, y: pos.y + uy } };
+}
+
+/**
  * Arrow heads at the junction of a sea hex (#444): a port stub runs from a land side into the middle of the hex
  * and ends in an arrow. One triangle per stub, the tip at the junction, pointing along the stub, `length` long and
  * `width` wide across it. Nothing for a junction without a stub: a track junction on land branches paths that are

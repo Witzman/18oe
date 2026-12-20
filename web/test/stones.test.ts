@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  citySlots, doubleTownPill, hitSlot, medallionExtent, offboardWedges, revenueAll, revenueNow, slotOffsets, SLOT_OVERLAP, townBar, townBars,
+  citySlots, doubleTownPill, hitSlot, townPill, medallionExtent, offboardWedges, revenueAll, revenueNow, slotOffsets, SLOT_OVERLAP, townBar, townBars,
 } from "../render/stones.ts";
 import { hexFrame, tileGeometry, type NodeGeom } from "../render/track-axes.ts";
 
@@ -151,4 +151,13 @@ test("double town pill lies on the double town's axis, 0.12 each side of the cen
       assert.ok(Math.abs(cross) < 1e-9, `parallel to the marks, axis ${axis}`);
     }
   }
+});
+
+// Workshop #668: a single town in the lines style is the double town's pill with one dot, along the track.
+test("town pill lies along the track through the town, 0.12 each side; level without track", () => {
+  const along = townPill({ x: 1, y: 2 }, { x: 0, y: 2 }, 0.12);
+  assert.ok(Math.abs(along.a.x - 1) < 1e-9 && Math.abs(along.a.y - 1.88) < 1e-9);
+  assert.ok(Math.abs(along.b.x - 1) < 1e-9 && Math.abs(along.b.y - 2.12) < 1e-9);
+  const level = townPill({ x: 0, y: 0 }, null, 0.12);
+  assert.deepEqual(level, { a: { x: -0.12, y: 0 }, b: { x: 0.12, y: 0 } });
 });
