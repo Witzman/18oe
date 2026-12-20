@@ -487,7 +487,7 @@ export async function mountMap(el: HTMLElement, geometry: MapGeometry, options: 
       node.addChild(drawFerryLine(ferryAxes, origin, theme, at >= 0 ? { axis: at, distance: ferry.distance } : undefined));
     }
     if (axes.length) {
-      const t = drawTrack(axes, origin, theme);
+      const t = drawTrack(axes, origin, theme, new Set((geom?.nodes ?? []).filter((n) => n.kind === "junction").map((n) => n.node)));
       setTrackStage(t, zoomStage(view.zoom));
       node.addChild(t.node);
       trackNodes.set(id, t);
