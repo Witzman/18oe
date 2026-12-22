@@ -66,6 +66,12 @@ describe 'SeaConnectivity#reduced_costs priority queue' do
     sc
   end
 
+  # Costs per node over all remaining allowances, starting at zero.
+  def reduced_costs(sea_connectivity, allowances, starts)
+    best = sea_connectivity.send(:reduced_costs, { allowances => starts.to_h { |node| [node, 0] } })
+    sea_connectivity.send(:lowest_costs, [best])
+  end
+
   def random_edges(rng, size, seas)
     edges = Hash.new { |hash, key| hash[key] = [] }
     (size * 3).times do
@@ -88,7 +94,7 @@ describe 'SeaConnectivity#reduced_costs priority queue' do
       starts = [0, 7]
 
       expected = scan_costs(edges, seas, 2, starts)
-      actual = connectivity(edges, seas).send(:reduced_costs, starts)
+      actual = reduced_costs(connectivity(edges, seas), Array.new(seas.size, 2), starts)
 
       expect(actual).to eq(expected), "seed #{seed}"
       expect(expected.size).to be > 5
@@ -103,7 +109,7 @@ describe 'SeaConnectivity#reduced_costs priority queue' do
     end
 
     costs = nil
-    seconds = Benchmark.realtime { costs = connectivity(edges, [:north]).send(:reduced_costs, [0]) }
+    seconds = Benchmark.realtime { costs = reduced_costs(connectivity(edges, [:north]), [2], [0]) }
 
     expect(costs[1499]).to eq(1497)
     expect(seconds).to be < 1.0
@@ -116,7 +122,7 @@ describe 'SeaConnectivity#shortest_costs priority queue' do
   let(:klass) { Engine::Game::G18OE::SeaConnectivity }
 
   def scan_shortest(edges, starts)
-    costs = starts.to_h { |node| [node, 0] }
+    costs = starts.dup
     settled = {}
     while (node = costs.keys.reject { |key| settled[key] }.min_by { |key| costs[key] })
       settled[node] = true
@@ -144,7 +150,7 @@ describe 'SeaConnectivity#shortest_costs priority queue' do
         edges[b] << [a, weight, nil, nil]
       end
 
-      expect(connectivity(edges).send(:shortest_costs, [0, 7])).to eq(scan_shortest(edges, [0, 7])), "seed #{seed}"
+      expect(connectivity(edges).send(:shortest_costs, { 0 => 0, 7 => 3 })).to eq(scan_shortest(edges, { 0 => 0, 7 => 3 })), "seed #{seed}"
     end
   end
 
@@ -160,7 +166,7 @@ describe 'SeaConnectivity#shortest_costs priority queue' do
     end
 
     costs = nil
-    seconds = Benchmark.realtime { costs = connectivity(edges).send(:shortest_costs, [[0, 0]]) }
+    seconds = Benchmark.realtime { costs = connectivity(edges).send(:shortest_costs, { [0, 0] => 0 }) }
 
     expect(costs[[89, 89]]).to eq(178)
     expect(seconds).to be < 1.0

@@ -1,5 +1,5 @@
 diff --git a/lib/engine/game/g_18_oe/graph/sea_connectivity.rb b/lib/engine/game/g_18_oe/graph/sea_connectivity.rb
-index 3216db5..dc501b2 100644
+index 4ddf4da..1284d90 100644
 --- a/lib/engine/game/g_18_oe/graph/sea_connectivity.rb
 +++ b/lib/engine/game/g_18_oe/graph/sea_connectivity.rb
 @@ -6,6 +6,60 @@ module Engine
@@ -63,9 +63,9 @@ index 3216db5..dc501b2 100644
          attr_reader :anchors
  
          def initialize(game, corporation)
-@@ -160,20 +214,11 @@ module Engine
-           initial_allowances = Array.new(reduced_seas.size, reduction)
-           best = { initial_allowances => starts.to_h { |node| [node, 0] } }
+@@ -201,20 +255,11 @@ module Engine
+ 
+         def reduced_costs(best)
            settled = Hash.new { |hash, allowances| hash[allowances] = {} }
 -          loop do
 -            allowances = nil
@@ -82,14 +82,14 @@ index 3216db5..dc501b2 100644
 -            end
 -            break unless node
 +          queue = MinQueue.new
-+          best[initial_allowances].each { |node, cost| queue.push(cost, [initial_allowances, node]) }
++          best.each { |allowances, costs| costs.each { |node, cost| queue.push(cost, [allowances, node]) } }
 +          while (popped = queue.pop)
 +            lowest, (allowances, node) = popped
 +            next if settled[allowances][node]
  
              settled[allowances][node] = true
              @edges[node].each do |other, weight, sea, ferry|
-@@ -195,7 +240,10 @@ module Engine
+@@ -236,7 +281,10 @@ module Engine
                  candidate = lowest + step_weight
                  costs = (best[remaining] ||= {})
                  known = costs[other]

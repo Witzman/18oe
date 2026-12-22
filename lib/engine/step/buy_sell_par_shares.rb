@@ -120,7 +120,7 @@ module Engine
 
         corporation = bundle.corporation
 
-        timing = @game.check_sale_timing(entity, bundle)
+        timing = @game.check_sale_timing?(entity, bundle)
         timing &&
           !(@game.class::TURN_SELL_LIMIT && (bundle.percent + sold_this_turn(corporation)) > @game.class::TURN_SELL_LIMIT) &&
           !(@game.class::MUST_SELL_IN_BLOCKS && @round.players_sold[entity][corporation] == :now) &&
@@ -356,7 +356,7 @@ module Engine
         @log << if owner == @game.bank
                   "#{entity.name} buys #{company.name} from #{owner.name} for #{@game.format_currency(price)}"
                 else
-                  "#{owner ? '-- ' : ''}#{entity.name} buys #{company.name} from "\
+                  "#{'-- ' if owner}#{entity.name} buys #{company.name} from "\
                     "#{owner ? owner.name : 'the market'} for #{@game.format_currency(price)}"
                 end
         @game.after_buy_company(entity, company, price) if entity.player?
@@ -386,7 +386,7 @@ module Engine
           # If the player can sell shares or they're passing
           # they may wish to manipulate share price
           "Corporation #{corporation.name} parred" if !corp_buying ||
-            @game.check_sale_timing(entity, Share.new(corporation).to_bundle)
+            @game.check_sale_timing?(entity, Share.new(corporation).to_bundle)
         when Action::BuyShares
           # Redeeming a share from a player is definitely shenanigans (equivalent to the player selling).
           # The code doesn't have access to where the share came from, so it could potentially be market,
@@ -501,8 +501,8 @@ module Engine
 
           if shares_by_percent.size != 1
             return [Action::ProgramDisable.new(entity,
-                                               reason: 'Shares of different sizes exist, cannot auto buy'\
-                                                       " #{corporation.name} from #{source}")]
+                                               reason: 'Shares of different sizes exist, cannot auto buy '\
+                                                       "#{corporation.name} from #{source}")]
           end
 
           share = shares_by_percent.values.first.first

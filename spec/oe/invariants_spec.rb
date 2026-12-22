@@ -167,6 +167,17 @@ RSpec.describe Oe::Invariants do
       expect(violations(g, :train_supply).map(&:message).join).to match(/rulebook has/)
     end
 
+    it "train_supply: the unlimited 7+7 trains come on top of the fourteen printed cards" do
+      g, corp = operating_state
+      g.event_unlimited_level_7s_available!
+      unlimited = g.depot.trains.find(&:unlimited)
+      g.buy_train(corp, unlimited, :free)
+
+      expect(corp.trains).to include(unlimited)
+      expect(g.depot.trains.count { |t| t.sym == "7+7" }).to eq(16)
+      expect(violations(g, :train_supply)).to be_empty
+    end
+
     it "train_limit: a company with more trains than the phase allows" do
       g, corp = operating_state
       expect(violations(g, :train_limit)).to be_empty

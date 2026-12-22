@@ -140,7 +140,8 @@ module Oe
     check(:train_supply, '3.1 Setup (Locomotive Works), 5 Game Phases',
           'train counts per level equal the rulebook supply, no train twice or lost') do |g|
       trains = g.depot.trains
-      out = trains.group_by { |t| train_base_name(t) }.transform_values(&:size).reject { |k, v| TRAIN_SUPPLY[k] == v }
+      # The unlimited 7+7s go on sale once the last printed one is bought; they are no cards of the supply.
+      out = trains.reject(&:unlimited).group_by { |t| train_base_name(t) }.transform_values(&:size).reject { |k, v| TRAIN_SUPPLY[k] == v }
                   .map { |k, v| "#{v} trains of #{k}, rulebook has #{TRAIN_SUPPLY[k].inspect}" }
       out << "#{TRAIN_SUPPLY.keys - trains.map { |t| train_base_name(t) }} missing" if (TRAIN_SUPPLY.keys - trains.map { |t| train_base_name(t) }).any?
       out << "a train object appears twice" if trains.map(&:object_id).uniq.size != trains.size
