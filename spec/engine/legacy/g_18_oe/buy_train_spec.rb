@@ -122,9 +122,11 @@ describe 'G18OE buy trains (§11.6)' do
     expect(game.train_obligation_active?).to be(false)
   end
 
-  it 'puts the level 8 card under the fourth level 7 train (§11.6)' do
+  it 'puts the level 8 card under the fourth level 7 train and unlimited level 7 trains under the last (§11.6)' do
     level_7s = game.depot.upcoming.select { |t| t.name == '7+7' }
-    expected = Array.new(level_7s.size) { |i| i == 3 ? ['level_8_available'] : [] }
+    expected = Array.new(level_7s.size) { [] }
+    expected[3] = ['level_8_available']
+    expected[-1] = ['unlimited_level_7s_available']
 
     expect(level_7s.map { |t| t.events.map { |e| e['type'] } }).to eq(expected)
   end

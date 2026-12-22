@@ -57,11 +57,13 @@ left as they were.
 All other files are byte-identical to upstream at the commit above. Reason for
 all five: the `require_all` gem is not a dependency of this project.
 
-## Patches in `engine/patches/` (stand 2026-12-19, pin 388971054)
+## Patches in `engine/patches/` (stand 2026-12-22, pin 49d2e9320)
 
 None of them is in upstream master. `0005-wien-pays-wcf-token` was replaced by upstream dd0b77150 (WS is the acting
 entity on the ferry placeholder) and `0026-track-auto-actions-nil-hex` by upstream aab7be04f (`Graph` no longer stores
-a missing neighbour), both dropped with this pin.
+a missing neighbour), both dropped with pin 388971054. Pin 49d2e9320 replaces none of the four below; `0024` and `0025`
+were rewritten for the split of `SeaConnectivity` into cost layers (`cost_layers`, `costs_from`: the search now starts
+from given costs, upstream 90a5727db and 49d2e9320).
 
 - **Bots only, never upstream** (the 18xx engine has no bots; owner decision 2026-12-17). They exist because our bot and
   playtest games hit hangs or non-reproducible results, not because of a rule:

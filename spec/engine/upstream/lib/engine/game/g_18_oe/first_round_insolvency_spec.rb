@@ -202,6 +202,34 @@ describe 'G18OE declaring first-round insolvency (§11.6.5)' do
     end
   end
 
+  describe 'a Minor J' do
+    let(:minor) { start_minor!(game, 'J', player, 'IT') }
+    let(:round) do
+      minor
+      enter_round!(game, game.operating_round(1))
+    end
+
+    it 'is not insolvent when the treasury and president cover the discounted reserved 2+2' do
+      prepare!(minor, treasury: 95, president: 3)
+
+      expect(game.depot.min_depot_price(minor)).to eq(90)
+      expect(game.first_round_insolvency?(minor)).to be(false)
+      expect(step.actions(minor)).not_to include('choose')
+    end
+
+    it 'charges the discounted price for the reserved 2+2 when insolvent' do
+      prepare!(minor, treasury: 80, president: 5)
+
+      expect(game.first_round_insolvency?(minor)).to be(true)
+      expect(step.choice_name).to eq("#{player.name} cannot cover J's £5 shortfall for its reserved 2+2")
+
+      declare!(minor)
+
+      expect(game.insolvency_debt(minor)).to eq(5)
+      expect(game.log.map(&:message)).to include(/J receives a 2\+2 for £90 with £5 unpaid/)
+    end
+  end
+
   describe 'in the operating round' do
     it 'moves on to the next railroad after the declaration' do
       other = start_regional!(game, 'GWR', player)
@@ -649,7 +677,38 @@ describe 'G18OE final-review fixes for insolvent railroads (§11.6.5)' do
   describe 'reserved_train' do
     it 'is the depot train named for the reservation' do
       expect(game.reserved_train.name).to eq('2+2')
-      expect(game.reserved_train_price).to eq(game.reserved_train.price)
+      expect(game.reserved_train_price(game.corporation_by_id('LNWR'))).to eq(game.reserved_train.price)
     end
+  end
+end
+
+describe 'G18OE buying a train from a dormant insolvent railroad (§11.6, §11.6.5)' do
+  include G18OESpecHelpers
+
+  let(:game) { new_game }
+  let(:former) { game.players.first }
+  let(:major) { start_major!(game, 'GWR', game.players[1]) }
+  let(:lnwr) { start_regional!(game, 'LNWR', former) }
+  let(:step) do
+    round_step(operate_as!(enter_round!(game, game.operating_round(1)), major), Engine::Game::G18OE::Step::BuyTrain)
+  end
+
+  before do
+    lnwr
+    allow(game).to receive(:major_phase?).and_return(true)
+    game.instance_variable_set(:@first_or_complete, true)
+    game.fulfill_train_obligation!(major)
+    fund!(game, major, 500)
+    former.spend(former.cash - 10, game.bank)
+    game.declare_first_round_insolvency!(lnwr)
+  end
+
+  it 'neither offers nor sells its reserved 2+2' do
+    train = lnwr.trains.first
+    action = Engine::Action::BuyTrain.new(major, train: train, price: 63)
+
+    expect(step.buyable_trains(major)).not_to include(train)
+    expect { step.process_buy_train(action) }.to raise_error(Engine::GameError, /Not a buyable train/)
+    expect(lnwr.trains).to eq([train])
   end
 end

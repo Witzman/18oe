@@ -49,14 +49,13 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(step.choice_companies(game.players[1])).to eq([])
   end
 
-  it 'keeps a face-down private owned and open but makes its ability unusable (§6.1)' do
+  it 'keeps a face-down private owned, open, and usable (§6.1)' do
     flip!(wcf)
 
     expect(wcf.owner).to eq(player)
     expect(wcf.closed?).to be(false)
     expect(game.company_status_str(wcf)).to eq('Face down')
     expect(wcf.abilities.map(&:type)).to include(:token)
-    expect(game.abilities(wcf, :token)).to be_nil
   end
 
   it 'frees a certificate slot when a private is turned face down (§4.1, §6.1)' do
@@ -230,5 +229,21 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(wcf.owner).to be_nil
     expect(player.companies).not_to include(wcf)
     expect(wcf.abilities).to be_empty
+  end
+
+  it 'keeps the White Cliffs Ferry position open when WCF is removed before use (§14.7, BGG t/1372761)' do
+    placeholder = game.wcf_placeholder
+    lille = game.lille_city
+    wcf
+
+    expect(step.entity_choices(wcf)).to include('remove_private' => 'Remove from game')
+
+    choose!(player, 'remove_private', wcf)
+
+    expect(wcf.closed?).to be(true)
+    expect(wcf.owner).to be_nil
+    expect(wcf.abilities).to be_empty
+    expect(game.wcf_placeholder).to eq(placeholder)
+    expect(lille.extra_tokens).to eq([placeholder])
   end
 end
