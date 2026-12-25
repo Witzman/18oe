@@ -342,9 +342,10 @@ module Oe
     # target of its own (its key carries the id), so the bot takes it only by chance; while the merge step's action is
     # missing the director chooses such an RR (#481).
     MERGE_TARGET = "stock/MergeMinor/merge"
+    MERGE_TARGETS = [MERGE_TARGET, "stock/MergeToken/pass"].freeze
 
     def start_merge(round, step, prompt, missing)
-      return nil unless round == "stock" && step == "BuySellParShares" && missing.include?(MERGE_TARGET)
+      return nil unless round == "stock" && step == "BuySellParShares" && missing.intersect?(MERGE_TARGETS)
 
       prompt["actions"].find { |a| a["type"] == "choose" && !a["target"] && %i[major national].include?(corporation_type(a["choice"])) }
     end
@@ -371,9 +372,11 @@ module Oe
     # Phase 3, turn 13 (CI run 45449578025, S2 game 2; #596; the end reason itself was not read). While a
     # consolidation target is missing the director withholds every dividend: the money stays in the treasuries
     # instead of leaving the bank. Legal and on offer; everything else is the bot's play.
+    # The same holds for the national formation (#658): it starts with Train Phase 4, and on the current engine the 4
+    # player rush game ended by the bank in Train Phase 3 (turn 12, CI run 50009622503, S2 game 1).
     def spare_bank(round, step, prompt, missing)
       return nil unless @rush && round == "operating" && step == "Dividend"
-      return nil unless missing.any? { |k| k.start_with?("consolidation/") }
+      return nil unless missing.any? { |k| k.start_with?("consolidation/", "operating/FormNational/") }
 
       prompt["actions"].find { |a| a["type"] == "dividend" && a["kind"] == "withhold" }
     end
@@ -386,7 +389,8 @@ module Oe
     DISCARD_TARGET = "operating/DiscardTrain/discard_train"
 
     def crowd_trains(round, step, prompt, missing)
-      return nil unless round == "operating" && step == "BuyTrain" && missing.include?(DISCARD_TARGET)
+      return nil unless round == "operating" && step == "BuyTrain"
+      return nil unless missing.include?(DISCARD_TARGET) || missing.any? { |k| k.start_with?("operating/FormNational/") }
       return nil unless %w[2 3].include?(@mirror.phase.name)
 
       depot = prompt["actions"].select do |a|
