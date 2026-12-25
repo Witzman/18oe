@@ -1,17 +1,17 @@
 # frozen_string_literal: true
 
-# engine/patches/0024 (#587): SeaConnectivity#reduced_costs picks the next node from a priority queue instead of scanning
-# every tentative cost for the lowest one. The scan made each build quadratic in the number of states, and a Track step
-# builds one SeaConnectivity per trial tile lay (Graph#clear drops it): 4-12 s per enumeration from phase 3. Same result.
+# Guard for SeaConnectivity#costs_from (upstream work list since 02ef49cec, which replaced our queue patches
+# 0024 and 0025). A Track step builds one SeaConnectivity per trial tile lay, so a scan of every tentative cost per step
+# (as upstream had it before) made one enumeration of the bots take seconds. Result and run time stay pinned here.
 
 require 'benchmark'
 require_relative '../../engine/engine_helper'
 
-describe 'SeaConnectivity#reduced_costs priority queue' do
+describe 'SeaConnectivity#costs_from with port authority reductions' do
   let(:klass) { Engine::Game::G18OE::SeaConnectivity }
   let(:game) { double('game', port_authority_reduction: 2) }
 
-  # The method as it was before the patch (the linear scan), the oracle for the result.
+  # The former linear scan, the oracle for the result.
   def scan_costs(edges, seas, reduction, starts)
     initial = Array.new(seas.size, reduction)
     best = { initial => starts.to_h { |node| [node, 0] } }
@@ -68,7 +68,7 @@ describe 'SeaConnectivity#reduced_costs priority queue' do
 
   # Costs per node over all remaining allowances, starting at zero.
   def reduced_costs(sea_connectivity, allowances, starts)
-    best = sea_connectivity.send(:reduced_costs, { allowances => starts.to_h { |node| [node, 0] } })
+    best = sea_connectivity.send(:costs_from, { allowances => starts.to_h { |node| [node, 0] } })
     sea_connectivity.send(:lowest_costs, [best])
   end
 
@@ -116,9 +116,7 @@ describe 'SeaConnectivity#reduced_costs priority queue' do
   end
 end
 
-# engine/patches/0025 (#600): SeaConnectivity#shortest_costs (no port authority reductions) took the next node from a
-# priority queue too: it rebuilt and scanned the key list of every tentative cost per step, quadratic in the nodes.
-describe 'SeaConnectivity#shortest_costs priority queue' do
+describe 'SeaConnectivity#costs_from without port authority reductions' do
   let(:klass) { Engine::Game::G18OE::SeaConnectivity }
 
   def scan_shortest(edges, starts)
@@ -135,7 +133,14 @@ describe 'SeaConnectivity#shortest_costs priority queue' do
   end
 
   def connectivity(edges)
-    klass.allocate.tap { |sc| sc.instance_variable_set(:@edges, edges) }
+    klass.allocate.tap do |sc|
+      sc.instance_variable_set(:@edges, edges)
+      sc.instance_variable_set(:@reduced_seas, [])
+    end
+  end
+
+  def shortest_costs(edges, starts)
+    connectivity(edges).send(:costs_from, { [] => starts })[[]]
   end
 
   it 'returns the costs of the linear scan on random graphs' do
@@ -150,7 +155,7 @@ describe 'SeaConnectivity#shortest_costs priority queue' do
         edges[b] << [a, weight, nil, nil]
       end
 
-      expect(connectivity(edges).send(:shortest_costs, { 0 => 0, 7 => 3 })).to eq(scan_shortest(edges, { 0 => 0, 7 => 3 })), "seed #{seed}"
+      expect(shortest_costs(edges, { 0 => 0, 7 => 3 })).to eq(scan_shortest(edges, { 0 => 0, 7 => 3 })), "seed #{seed}"
     end
   end
 
@@ -166,7 +171,7 @@ describe 'SeaConnectivity#shortest_costs priority queue' do
     end
 
     costs = nil
-    seconds = Benchmark.realtime { costs = connectivity(edges).send(:shortest_costs, { [0, 0] => 0 }) }
+    seconds = Benchmark.realtime { costs = shortest_costs(edges, { [0, 0] => 0 }) }
 
     expect(costs[[89, 89]]).to eq(178)
     expect(seconds).to be < 1.0

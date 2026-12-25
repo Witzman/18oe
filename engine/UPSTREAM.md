@@ -57,13 +57,14 @@ left as they were.
 All other files are byte-identical to upstream at the commit above. Reason for
 all five: the `require_all` gem is not a dependency of this project.
 
-## Patches in `engine/patches/` (stand 2026-12-22, pin 49d2e9320)
+## Patches in `engine/patches/` (stand 2026-12-25, pin ac8dd7f4b)
 
 None of them is in upstream master. `0005-wien-pays-wcf-token` was replaced by upstream dd0b77150 (WS is the acting
 entity on the ferry placeholder) and `0026-track-auto-actions-nil-hex` by upstream aab7be04f (`Graph` no longer stores
-a missing neighbour), both dropped with pin 388971054. Pin 49d2e9320 replaces none of the four below; `0024` and `0025`
-were rewritten for the split of `SeaConnectivity` into cost layers (`cost_layers`, `costs_from`: the search now starts
-from given costs, upstream 90a5727db and 49d2e9320).
+a missing neighbour), both dropped with pin 388971054. Pin ac8dd7f4b replaces
+`0024-sea-connectivity-queue` and `0025-sea-shortest-queue`: upstream 02ef49cec searches with a work list instead of
+scanning every cost per step (same costs, faster on the real map than our queue; guarded by
+`spec/oe/extensions/sea_connectivity_costs_spec.rb`).
 
 - **Bots only, never upstream** (the 18xx engine has no bots; owner decision 2026-12-17). They exist because our bot and
   playtest games hit hangs or non-reproducible results, not because of a rule:
@@ -71,11 +72,8 @@ from given costs, upstream 90a5727db and 49d2e9320).
     (18xx.games ids are), so the log would name nil. Only our id format.
   - `0019-auto-router-walk-limit`: `AutoRouter#path` takes `walk_limit`, a callback count instead of the wall clock
     `path_timeout`, so routes found do not depend on machine speed. Only `lib/oe/route_search.rb` passes it.
-  - `0024-sea-connectivity-queue`, `0025-sea-shortest-queue`: priority queue in `SeaConnectivity` (the track
-    enumeration of the bots probes over 200 tile lays per action, 11 s down to 0.55 s). A human lays one tile.
 
-A bots-only patch is dropped when the bot layer no longer needs it, or kept for as long as it does. Not checked: whether
-the queue patches would be noticeable for a human in the browser.
+A bots-only patch is dropped when the bot layer no longer needs it, or kept for as long as it does.
 
 ## License
 

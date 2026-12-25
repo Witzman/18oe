@@ -5,13 +5,15 @@ require_relative '../../../action/buy_corporation'
 require_relative '../../../action/convert'
 require_relative '../../../action/choose'
 require_relative '../../../action/merge'
-require_relative '../../../action/skip'
+require_relative 'skip_auto_action'
 
 module Engine
   module Game
     module G18OE
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
+          include SkipAutoAction
+
           PURCHASE_ACTIONS = Engine::Step::BuySellParShares::PURCHASE_ACTIONS +
                              [Action::Choose, Action::BuyCorporation, Action::Merge]
 
@@ -175,21 +177,6 @@ module Engine
               (!@private_action_used || over_certificate_limit?(player)) && @round.current_actions.empty?
           end
 
-          def auto_actions(entity)
-            return [Engine::Action::Skip.new(entity)] if skip_only_action?(entity)
-
-            super
-          end
-
-          def skip_only_action?(entity)
-            entity == current_entity && actions(entity) == ['skip']
-          end
-
-          def process_skip(action)
-            log_skip(action.entity)
-            pass!
-          end
-
           def needs_skip_action?(player)
             return false unless @round.current_actions.empty?
 
@@ -236,7 +223,7 @@ module Engine
 
           def pass_description
             return super if @round.current_actions.empty?
-            return super unless (actions(current_entity) - %w[choose pass]).empty?
+            return super unless actions(current_entity) == %w[choose pass]
 
             'Pass (Reserve Share)'
           end
@@ -536,7 +523,9 @@ module Engine
           end
 
           def can_buy_major_share?(corporation, player)
-            sale_value = player.shares_by_corporation.sum { |corp, _| @game.value_for_sellable(player, corp) }
+            sale_value = player.shares_by_corporation.sum do |corp, _|
+              sellable_bundles(player, corp).max_by(&:price)&.price || 0
+            end
             return false if sale_value.zero? && @game.num_certs(player) >= @game.cert_limit(player)
 
             player.cash + sale_value >= major_par_price(corporation).price
@@ -641,7 +630,7 @@ module Engine
           end
 
           def sellable_bundles(player, corporation)
-            bundles = @game.sellable_bundles(player, corporation)
+            bundles = @game.bundles_for_corporation(player, corporation).select { |bundle| can_sell?(player, bundle) }
             return bundles if bundles.empty?
 
             price = sale_price(corporation)

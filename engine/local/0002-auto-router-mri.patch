@@ -1,16 +1,16 @@
 --- a/lib/engine/auto_router.rb
 +++ b/lib/engine/auto_router.rb
-@@ -300,6 +300,8 @@
-       bitfield[entry] |= mask
+@@ -502,6 +502,8 @@ module Engine
+       `next_frame(#{block})`
      end
  
 +    # MRI (no Opal) must not run the JavaScript combiner below as a shell command (#563 engine/local).
 +    if RUBY_ENGINE == 'opal'
      %x{
-       class Autorouter {
-         constructor(router, trains_to_routes_map, update_callback) {
-@@ -531,5 +533,6 @@
-         return new Promise(resolve => requestAnimationFrame(resolve));
+       const FRAME_SLICE_MS = #{FRAME_SLICE_SECONDS * 1000};
+ 
+@@ -749,5 +751,6 @@ module Engine
+         requestAnimationFrame(callback);
        }
      }
 +    end

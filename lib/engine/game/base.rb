@@ -260,6 +260,8 @@ module Engine
       CORPORATION_CLASS = Corporation
       CORPORATIONS = [].freeze
 
+      SHARE_CLASS = Share
+
       TRAIN_CLASS = Train
       DEPOT_CLASS = Depot
       PLAYER_CLASS = Player
@@ -801,8 +803,25 @@ module Engine
         player
       end
 
+      def same_acting_player?(owner_a, owner_b)
+        return false if !owner_a || !owner_b
+
+        owner_a == owner_b
+      end
+
       def player_log(entity, msg)
         @log << "-- #{msg}" if entity.id == @user
+      end
+
+      def disable_takeover_programs!(player, corporation)
+        @programmed_actions[player].reject! do |program|
+          next if !program.is_a?(Action::ProgramBuyShares) && !program.is_a?(Action::ProgramSharePass)
+          next if program.is_a?(Action::ProgramSharePass) && program.unconditional
+
+          player_log(player, "Disabled programmed action '#{program}' due to "\
+                             "'#{corporation.owner.name} became president of #{corporation.name}'")
+          true
+        end
       end
 
       def available_programmed_actions
@@ -881,6 +900,7 @@ module Engine
 
         # Process the main action we came here to do first
         process_single_action(action)
+        return self if @exception
 
         unless action.is_a?(Action::Message)
           @redo_possible = false
@@ -3043,6 +3063,7 @@ module Engine
           self.class::CORPORATION_CLASS.new(
             min_price: stock_market.par_prices.map(&:price).min,
             capitalization: self.class::CAPITALIZATION,
+            share_class: self.class::SHARE_CLASS,
             **corporation.merge(corporation_opts),
           )
         end
@@ -3393,6 +3414,7 @@ module Engine
         return unless active_step&.actions(current_entity)&.empty?
 
         @round.skip_steps
+        @round.clear_cache!
         @round.next_entity!
       end
 
