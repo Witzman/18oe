@@ -136,13 +136,13 @@ describe 'G18OE White Cliffs Ferry (§11.2.2, §14.7)' do
         expect(round_step(round, Engine::Game::G18OE::Step::Token).actions(operator)).to eq(%w[place_token pass])
       end
 
-      it 'does not open the Place Token step for a RR whose president lacks the private' do
+      it 'offers a RR whose president lacks the private only the automatic skip of the Place Token step' do
         operator = start_major!(game, 'LNWR', other)
         wcf
         round = token_step_round!(game, operator)
         allow(game.token_graph_for_entity(operator)).to receive(:can_token?).and_return(false)
 
-        expect(round_step(round, Engine::Game::G18OE::Step::Token).actions(operator)).to eq([])
+        expect(round_step(round, Engine::Game::G18OE::Step::Token).actions(operator)).to eq(%w[skip])
       end
 
       it 'charges the token price even when Lille is already reachable' do

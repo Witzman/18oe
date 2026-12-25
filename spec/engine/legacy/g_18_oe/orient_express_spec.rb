@@ -68,8 +68,8 @@ describe 'G18OE Orient Express (§12)' do
     let(:graph) { game.graph_for_entity(major) }
 
     def reach(*hex_ids)
-      nodes = hex_ids.to_h { |hex_id| [city_at(hex_id), true] }
-      allow(graph).to receive(:connected_nodes).with(major).and_return(nodes)
+      hexes = hex_ids.to_h { |hex_id| [game.hex_by_id(hex_id), true] }
+      allow(graph).to receive(:reachable_hexes).with(major).and_return(hexes)
     end
 
     it 'is reachable when the network connects a destination and an origin' do

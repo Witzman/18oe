@@ -135,7 +135,7 @@ module Engine
         end
 
         def base_land_coords
-          @base_land_coords ||= G18OE::Map::HEXES.reject { |color, _| %i[red blue].include?(color) }
+          @base_land_coords ||= G18OE::Map::HEXES.except(:red, :blue)
             .flat_map { |_, groups| groups.flat_map(&:first) }.to_h { |coord| [coord, true] }
         end
 
@@ -230,16 +230,8 @@ module Engine
         end
 
         def scenario_corporation(corporation)
-          corporation = with_scenario_pullman_count(corporation) if corporation[:sym] == 'M'
           home = self.class::RELOCATED_REGIONALS[corporation[:sym]]
           home ? corporation.merge(coordinates: home) : corporation
-        end
-
-        def with_scenario_pullman_count(corporation)
-          count = self.class::TRAIN_COUNTS.fetch(self.class::PULLMAN)
-          corporation.merge(abilities: corporation[:abilities].map do |ability|
-            ability.merge(description: ability[:description].sub('10 Pullman cars', "#{count} Pullman cars"))
-          end)
         end
       end
     end

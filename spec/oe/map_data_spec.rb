@@ -166,7 +166,7 @@ RSpec.describe Oe::MapData do
     it "lists every tile name of the engine with its count" do
       expect(tiles.keys).to match_array(@game.tiles.map(&:name).uniq)
       expect(tiles.values.sum { |t| t[:count] }).to eq(@game.tiles.size)
-      expect(tiles["8"][:count]).to eq(@game.class::TILES.fetch("8"))
+      expect(tiles["7"][:count]).to eq(@game.class::TILES.fetch("7"))
     end
 
     it "describes paths as edge or node ends that exist on the tile" do

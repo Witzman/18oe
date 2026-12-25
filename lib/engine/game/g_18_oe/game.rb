@@ -51,7 +51,7 @@ module Engine
         attr_accessor :minor_regional_order, :minor_available_regions, :minor_floated_regions,
                       :consolidation_triggered, :consolidation_complete
         attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability, :hochberg_token_hex,
-                    :swift_metropolitan_train, :removed_regionals, :bbbt_private
+                    :swift_metropolitan_train, :removed_regionals, :bbbt_private, :brandt_hexes
 
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
@@ -133,19 +133,28 @@ module Engine
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
-          'pullmans_available' => ['Pullmans Available', 'Pullman cars may be bought; Minor M receives one free'],
+          'pullmans_available' => ['Pullmans Available', 'Pullman cars may be bought'],
           'national_formation' => ['National Formation', 'Players may convert majors to nationals'],
           'minor_d_token' => ['Minor D +£40 Token', 'Minor D\'s +£20 token is removed; its +£40 token may be placed'],
           'level_8_available' => ['Level 8 Trains Available', 'Level 8 trains may be bought'],
           'unlimited_level_7s_available' => ['Unlimited 7+7 Trains', 'Unlimited 7+7 trains may be bought'],
           'consolidation_triggered' => [
             'Consolidation Round',
-            'Consolidation round follows at end of current OR set; minors and regionals must merge or be abandoned',
+            'Consolidation round follows at end of current OR set; regionals must convert to majors; ' \
+            'minors must merge or be abandoned',
           ],
           'remainder_cash_added' => [
             'Remainder Cash Added',
             '£100,000 remainder cash added to bank',
           ]
+        ).freeze
+
+        STATUS_TEXT = Base::STATUS_TEXT.merge(
+          'train_obligation' => [
+            'Reserved Trains',
+            'In its first OR, each minor and regional must buy its reserved 2+2 train before any other train, ' \
+            'even if the regional has already converted to a major',
+          ],
         ).freeze
 
         MARKET_TEXT = {
@@ -594,6 +603,7 @@ module Engine
           @face_down_privates = []
           @bbbt_private = company_by_id('BBBT')
           @custodial_share = nil
+          @brandt_hexes = []
           @hochberg_token_hex = nil
           @hochberg_printed_revenue = {}
           @hochberg_original_tile = nil
@@ -1248,6 +1258,8 @@ module Engine
           return unless shortfall.positive?
 
           president = corporation.owner
+          return declare_home_token_insolvency!(corporation, region) if president.cash < shortfall
+
           president.spend(shortfall, corporation)
           @log << "#{president.name} pays #{format_currency(shortfall)} of #{corporation.name}'s "\
                   "#{format_currency(cost)} #{region} track rights"
@@ -1465,11 +1477,12 @@ module Engine
         end
 
         def merge_share(major, minor_owner = nil)
+          custodial = custodial_share(major)
           share = major.treasury_shares.find do |treasury_share|
-            !treasury_share.president && treasury_share != custodial_share(major)
+            !treasury_share.president && treasury_share != custodial
           end
           return share if share
-          return custodial_share(major) if minor_owner && minor_owner == bbbt_owner
+          return custodial if custodial && minor_owner && minor_owner == bbbt_owner
 
           @share_pool.shares_by_corporation[major].first
         end
@@ -1494,6 +1507,7 @@ module Engine
 
         def abandon_minor!(minor)
           @log << "#{minor.name} is abandoned"
+          rust_swift_metropolitan_train!(minor) if minor.trains.include?(@swift_metropolitan_train)
           minor.trains.reject { |train| minor_m_pullman?(train) }.each { |train| @depot.reclaim_train(train) }
           minor.placed_tokens.each { |token| remove_token_from_play!(token) }
           return_minor_d_token!(minor)
@@ -1601,6 +1615,7 @@ module Engine
           train.rusted = false
           train.operated = false
           train.extra = true
+          train.buyable = false
           @swift_metropolitan_train = train
           @log << "#{corporation.name} acquires an extra #{train.name} from the Swift Metropolitan Line"
         end
@@ -1609,11 +1624,14 @@ module Engine
           return unless @swift_metropolitan_train
 
           @swift_metropolitan_train.extra = false
+          @swift_metropolitan_train.buyable = true
           @swift_metropolitan_train = nil
         end
 
-        def swift_metropolitan_train?(train)
-          train.equal?(@swift_metropolitan_train)
+        def rust_swift_metropolitan_train!(minor)
+          @swift_metropolitan_train.rusted = true
+          @log << "#{minor.name}'s #{@swift_metropolitan_train.name} goes to the Locomotive Works"
+          remove_swift_metropolitan_marker!
         end
 
         def rust?(train, purchased_train)
@@ -1722,7 +1740,7 @@ module Engine
         def event_pullmans_available!
           @replaced_2_plus_2s_pending_removal = true
 
-          holder = minor_m_holder
+          holder = minor_m_holder || minor_m
           return unless holder
 
           pullman_card = @depot.upcoming.find { |train| pullman?(train) }
@@ -1874,16 +1892,11 @@ module Engine
           return false unless abbreviated_operating_round?
           return false unless (info = last_revenue_info(entity))
 
-          ran = info.trains.flat_map { |train| component_trains(train) }
-          ran.map(&:id).sort == entity.trains.reject { |train| pullman?(train) }.map(&:id).sort
+          info.trains == entity.trains.reject { |train| pullman?(train) }
         end
 
         def last_revenue_info(entity)
           entity.operating_history[[@turn, @round.round_num - 1]]
-        end
-
-        def component_trains(train)
-          train.sym.include?('_') ? train.sym.split('_').map { |id| train_by_id(id) } : [train]
         end
 
         def major_max_ownership_percent
@@ -2276,6 +2289,7 @@ module Engine
           buyer.spend(fee, seller)
           return_token_to_charter!(seller, old_token)
           clear_graph_for_entity(buyer)
+          clear_graph_for_entity(seller)
           hex = city.hex
           @log << "#{buyer.name} buys #{seller.name}'s token in #{hex.location_name} (#{hex.name}) for "\
                   "#{format_currency(new_token.price)} (bank) + #{format_currency(fee)} (#{seller.name})"
@@ -2419,6 +2433,11 @@ module Engine
           super
           check_brandt_exclusive!(route)
 
+          unpriced_stop = counted_stops(route).find do |stop|
+            stop.tile.color == :red && stop.route_base_revenue(route.phase, route.train).zero?
+          end
+          raise GameError, "#{location_name(unpriced_stop.hex.id)} is not a valid stop in this phase" if unpriced_stop
+
           if counted_stops(route).size < 2 && !route.connection_data.empty? && !route.train.local?
             raise RouteTooShort, 'Route must have at least 2 stops'
           end
@@ -2465,8 +2484,8 @@ module Engine
         end
 
         def orient_express_reachable?(corporation)
-          connected = token_graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
-          connected.intersect?(orient_express_origin_hexes) && connected.intersect?(orient_express_destination_hexes)
+          reachable = token_graph_for_entity(corporation).reachable_hexes(corporation).keys
+          reachable.intersect?(orient_express_origin_hexes) && reachable.intersect?(orient_express_destination_hexes)
         end
 
         def orient_express_run?(route)
@@ -2559,10 +2578,6 @@ module Engine
             !hex.assigned?(self.class::BRANDT_TOKEN)
         end
 
-        def brandt_hexes
-          hexes.select { |hex| hex.assigned?(self.class::BRANDT_TOKEN) }
-        end
-
         def brandt_blocked?(corporation, hex)
           hex.assigned?(self.class::BRANDT_TOKEN) && corporation.owner != brandt_private.owner
         end
@@ -2595,6 +2610,7 @@ module Engine
         def place_brandt_token!(hex)
           company = brandt_private
           hex.assign!(self.class::BRANDT_TOKEN)
+          @brandt_hexes << hex
           copy_brandt_terrain!(hex.original_tile, hex.tile)
           flip_private!(company) if company.abilities.empty? && !face_down_private?(company)
           clear_graph
@@ -2603,6 +2619,7 @@ module Engine
 
         def clear_brandt_token!(hex)
           hex.remove_assignment!(self.class::BRANDT_TOKEN)
+          @brandt_hexes.delete(hex)
           hex.tile.upgrades = []
         end
 

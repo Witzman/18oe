@@ -41,7 +41,8 @@ module Engine
           return result if opts[:one_token] || !reachable
 
           network = sea_connectivity(corporation)
-          (network.landing_nodes + network.landing_offboards).each { |node| reachable[node.hex] = true }
+          network.landing_stops.each { |node| reachable[node.hex] = true }
+          network.landing_paths.each { |path| @connected_paths[corporation][path] = true }
           result
         end
 

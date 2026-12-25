@@ -6,60 +6,6 @@ module Engine
       class SeaConnectivity
         SEA_ZONE_WATER_DISTANCE = 2
 
-        # Binary min-heap of [priority, value]; ties come out in insertion order.
-        class MinQueue
-          def initialize
-            @heap = []
-            @count = 0
-          end
-
-          def push(priority, value)
-            @heap << [priority, @count += 1, value]
-            sift_up(@heap.size - 1)
-          end
-
-          def pop
-            return if @heap.empty?
-
-            top = @heap.first
-            last = @heap.pop
-            unless @heap.empty?
-              @heap[0] = last
-              sift_down(0)
-            end
-            [top[0], top[2]]
-          end
-
-          private
-
-          def before?(first, second)
-            (first[0] <=> second[0]).nonzero? ? first[0] < second[0] : first[1] < second[1]
-          end
-
-          def sift_up(index)
-            while index.positive?
-              parent = (index - 1) / 2
-              break unless before?(@heap[index], @heap[parent])
-
-              @heap[parent], @heap[index] = @heap[index], @heap[parent]
-              index = parent
-            end
-          end
-
-          def sift_down(index)
-            loop do
-              child = (2 * index) + 1
-              break if child >= @heap.size
-
-              child += 1 if child + 1 < @heap.size && before?(@heap[child + 1], @heap[child])
-              break unless before?(@heap[child], @heap[index])
-
-              @heap[index], @heap[child] = @heap[child], @heap[index]
-              index = child
-            end
-          end
-        end
-
         attr_reader :anchors
 
         def initialize(game, corporation)
@@ -146,11 +92,20 @@ module Engine
         end
 
         def landing_nodes
-          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.reject { |node| node.blocks?(@corporation) }.uniq
+          landing_stops.reject { |node| node.blocks?(@corporation) }
         end
 
-        def landing_offboards
-          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.select(&:offboard?).uniq
+        def landing_stops
+          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.uniq
+        end
+
+        def landing_paths
+          landing_anchors.flat_map { |hex_id, exit| anchor_paths(hex_id, exit) }
+        end
+
+        def anchor_paths(hex_id, exit)
+          hex = @game.hex_by_id(hex_id)
+          exit == :offshore ? hex.tile.cities.flat_map(&:paths) : hex.paths[exit] || []
         end
 
         def anchor_nodes(hex_id, exit)
@@ -235,10 +190,6 @@ module Engine
           [base, @lille_crossings.empty? ? base : lowest_costs([best, costs_from(lille_crossing_starts(best))])]
         end
 
-        def costs_from(best)
-          reduced_seas.empty? ? best.transform_values { |costs| shortest_costs(costs) } : reduced_costs(best)
-        end
-
         def lille_crossing_starts(best)
           best.transform_values do |costs|
             @lille_crossings.each_with_object({}) do |(from, to), seeds|
@@ -253,15 +204,11 @@ module Engine
           end
         end
 
-        def reduced_costs(best)
-          settled = Hash.new { |hash, allowances| hash[allowances] = {} }
-          queue = MinQueue.new
-          best.each { |allowances, costs| costs.each { |node, cost| queue.push(cost, [allowances, node]) } }
-          while (popped = queue.pop)
-            lowest, (allowances, node) = popped
-            next if settled[allowances][node]
-
-            settled[allowances][node] = true
+        def costs_from(best)
+          queue = best.flat_map { |allowances, costs| costs.keys.map { |node| [allowances, node] } }
+          until queue.empty?
+            allowances, node = queue.shift
+            cost = best[allowances][node]
             @edges[node].each do |other, weight, sea, ferry|
               sea_index = reduced_seas.index(sea)
               available = sea_index ? allowances[sea_index] : 0
@@ -278,13 +225,13 @@ module Engine
                   remaining = allowances.dup
                   remaining[sea_index] -= spent
                 end
-                candidate = lowest + step_weight
+                candidate = cost + step_weight
                 costs = (best[remaining] ||= {})
                 known = costs[other]
-                next if settled[remaining][other] || (known && candidate >= known)
+                next if known && known <= candidate
 
                 costs[other] = candidate
-                queue.push(candidate, [remaining, other])
+                queue << [remaining, other]
               end
             end
           end
@@ -299,26 +246,6 @@ module Engine
             city.paths.flat_map(&:exits).uniq.each { |exit| starts << [hex_id, exit] if @anchors.key?([hex_id, exit]) }
           end
           starts.uniq
-        end
-
-        def shortest_costs(costs)
-          queue = MinQueue.new
-          costs.each { |node, cost| queue.push(cost, node) }
-          settled = {}
-          while (entry = queue.pop)
-            cost, node = entry
-            next if settled[node]
-
-            settled[node] = true
-            @edges[node].each do |other, weight|
-              candidate = cost + weight
-              next if settled[other] || (costs.key?(other) && candidate >= costs[other])
-
-              costs[other] = candidate
-              queue.push(candidate, other)
-            end
-          end
-          costs
         end
 
         def build_islands!

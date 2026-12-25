@@ -256,10 +256,10 @@ RSpec.describe Oe::Invariants do
 
     it "tiles_consistent: more tiles of one kind laid than the supply has" do
       g, = operating_state
-      lay_tile!(g, plain_hex(g), "8")
+      lay_tile!(g, plain_hex(g), "7")
       expect(violations(g, :tiles_consistent)).to be_empty
-      stub_const("Engine::Game::G18OE::Game::TILES", g.class::TILES.merge("8" => 0))
-      expect(violations(g, :tiles_consistent).map(&:message).join).to match(/tiles named 8 laid/)
+      stub_const("Engine::Game::G18OE::Game::TILES", g.class::TILES.merge("7" => 0))
+      expect(violations(g, :tiles_consistent).map(&:message).join).to match(/tiles named 7 laid/)
     end
 
     it "reserved_shares_consistent: a reserved share left over after the initial stock round" do

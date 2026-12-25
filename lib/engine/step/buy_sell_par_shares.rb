@@ -169,6 +169,9 @@ module Engine
       end
 
       def process_buy_shares(action)
+        corporation = action.bundle.corporation
+        raise GameError, "Cannot buy a share of #{corporation.name}" unless corporation.ipoed
+
         @round.players_bought[action.entity][action.bundle.corporation] += action.bundle.percent
         @round.bought_from_ipo = true if action.bundle.owner.corporation?
         buy_shares(action.purchase_for || action.entity, action.bundle,
@@ -386,7 +389,7 @@ module Engine
           # If the player can sell shares or they're passing
           # they may wish to manipulate share price
           "Corporation #{corporation.name} parred" if !corp_buying ||
-            @game.check_sale_timing?(entity, Share.new(corporation).to_bundle)
+            @game.check_sale_timing?(entity, @game.class::SHARE_CLASS.new(corporation).to_bundle)
         when Action::BuyShares
           # Redeeming a share from a player is definitely shenanigans (equivalent to the player selling).
           # The code doesn't have access to where the share came from, so it could potentially be market,
@@ -510,7 +513,7 @@ module Engine
           reason = should_stop_applying_program(entity, program, share)
           return [Action::ProgramDisable.new(entity, reason: reason)] if reason
 
-          [Action::BuyShares.new(entity, shares: share)]
+          [Action::BuyShares.new(entity, shares: share, share_price: modified_share_price(share.to_bundle))]
         elsif bought? && available_actions.include?('pass')
           # If the corporation has just been floated, don't pass
           # as some players like to sell the last share immediately
@@ -527,6 +530,11 @@ module Engine
 
       def modify_purchase_price(bundle)
         bundle.price
+      end
+
+      def modified_share_price(bundle)
+        price = modify_purchase_price(bundle)
+        price / bundle.num_shares(ceil: false) if price != bundle.price
       end
 
       def allow_president_change?(_corporation)
